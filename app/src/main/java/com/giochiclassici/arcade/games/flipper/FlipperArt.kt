@@ -70,10 +70,12 @@ fun DrawScope.drawBumper(c: Offset, r: Float, color: Color, flash: Float) {
 
 fun DrawScope.drawFlipperTable(g: FlipperGame) {
     val w = FlipperGame.W; val h = FlipperGame.H
+    // Ogni livello ha il suo colore di pareti e griglia.
+    val tint = listOf(Neon.Red, Neon.Purple, Neon.Green)[(g.level - 1) % 3]
     // Piano del tavolo
     drawRect(Brush.verticalGradient(listOf(Neon.Bg1, Neon.Panel, Neon.Bg0)), Offset.Zero, Size(w, h))
-    for (y in 1..16) drawLine(Neon.Red.copy(alpha = 0.04f), Offset(40f, y * 100f), Offset(885f, y * 100f), 2f)
-    for (x in 1..8) drawLine(Neon.Red.copy(alpha = 0.04f), Offset(x * 100f + 40f, 300f), Offset(x * 100f + 40f, h), 2f)
+    for (y in 1..16) drawLine(tint.copy(alpha = 0.04f), Offset(40f, y * 100f), Offset(885f, y * 100f), 2f)
+    for (x in 1..8) drawLine(tint.copy(alpha = 0.04f), Offset(x * 100f + 40f, 300f), Offset(x * 100f + 40f, h), 2f)
     // Freccia guida dello scivolo, al centro
     for (k in 0..2) {
         val y = 1060f + k * 38f
@@ -87,9 +89,9 @@ fun DrawScope.drawFlipperTable(g: FlipperGame) {
         drawCircle(if (on) Neon.Yellow else Neon.TextDim, 15f, c, alpha = if (on) 0.95f else 0.2f)
     }
 
-    for (s in g.walls) neonSeg(s, Neon.Red)
+    for (s in g.walls) neonSeg(s, tint)
     // Corridoio di lancio
-    drawRect(Neon.Red.copy(alpha = 0.06f), Offset(885f, 560f), Size(75f, h - 560f))
+    drawRect(tint.copy(alpha = 0.06f), Offset(885f, 560f), Size(75f, h - 560f))
 
     // Rollover in alto
     for (r in g.rollovers) {
@@ -136,7 +138,7 @@ fun DrawScope.drawFlipperTable(g: FlipperGame) {
 
     for (f in g.flippers) drawFlipperBat(Offset(f.px, f.py), Offset(f.tipX, f.tipY), Flipper.RADIUS, Neon.Cyan)
 
-    if (g.phase != FPhase.DRAINED && g.phase != FPhase.OVER) drawPinball(Offset(g.bx, g.by), FlipperGame.R, g.trail.toList())
+    if (g.phase != FPhase.DRAINED && g.phase != FPhase.OVER) for (b in g.balls) drawPinball(Offset(b.x, b.y), FlipperGame.R, b.trail.toList())
 }
 
 /** Miniatura animata per il menu e il tutorial. */

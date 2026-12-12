@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -46,6 +47,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -276,10 +278,14 @@ fun NeonText(
     glow: Float = 22f,
     textAlign: TextAlign? = null,
     fontFamily: FontFamily? = null,
+    autoSize: TextAutoSize? = null,
 ) {
     Text(
         text,
         modifier,
+        maxLines = if (autoSize != null) 1 else Int.MAX_VALUE,
+        softWrap = autoSize == null,
+        autoSize = autoSize,
         color = color,
         fontSize = fontSize,
         fontWeight = weight,
@@ -367,8 +373,40 @@ fun IconBtn(
 @Composable
 fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label.uppercase(), color = Neon.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        NeonText(value, color, 21.sp, fontFamily = FontFamily.Monospace, letterSpacing = 0.sp, glow = 14f)
+        // Se lo spazio non basta, etichetta e valore si rimpiccioliscono invece di andare a capo o tagliarsi.
+        Text(
+            label.uppercase(), color = Neon.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
+            maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(6.sp, 10.sp, 0.5.sp),
+        )
+        NeonText(value, color, 21.sp, fontFamily = FontFamily.Monospace, letterSpacing = 0.sp, glow = 14f, autoSize = TextAutoSize.StepBased(10.sp, 21.sp, 0.5.sp))
+    }
+}
+
+/** Le vite come in Breakout: un solo cuore disegnato con dentro il numero. */
+@Composable
+fun LivesBox(lives: Int, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("VITE", color = Neon.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
+        // Un solo cuore disegnato a mano (il glifo ♥ cambiava aspetto da un telefono all'altro) con dentro il numero di vite.
+        Box(Modifier.size(width = 32.dp, height = 28.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height
+                val heart = Path().apply {
+                    moveTo(w / 2, h * 0.96f)
+                    cubicTo(w * 0.14f, h * 0.68f, -w * 0.02f, h * 0.38f, w * 0.12f, h * 0.16f)
+                    cubicTo(w * 0.26f, -h * 0.04f, w * 0.46f, h * 0.04f, w / 2, h * 0.24f)
+                    cubicTo(w * 0.54f, h * 0.04f, w * 0.74f, -h * 0.04f, w * 0.88f, h * 0.16f)
+                    cubicTo(w * 1.02f, h * 0.38f, w * 0.86f, h * 0.68f, w / 2, h * 0.96f)
+                    close()
+                }
+                drawPath(heart, Neon.Red.copy(alpha = 0.35f), style = Stroke(width = 6f))
+                drawPath(heart, Brush.verticalGradient(listOf(Neon.Red, Neon.Red.copy(alpha = 0.75f))))
+            }
+            Text(
+                lives.toString(), Modifier.padding(bottom = 3.dp), color = Color.White,
+                fontSize = 13.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace,
+            )
+        }
     }
 }
 

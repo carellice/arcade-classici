@@ -32,7 +32,7 @@ class FlipperGameTest {
         g.restart()
         g.place(462f, 1300f, 0f, 0f)
         g.run(3f)
-        assertEquals(2, g.ball)
+        assertEquals(2, g.lives)
         assertEquals(FPhase.READY, g.phase)
     }
 
@@ -84,7 +84,40 @@ class FlipperGameTest {
             g.restart()
             g.place(x, 1000f, 0f, 0f)
             g.run(6f)
-            assertEquals("x=$x", 2, g.ball)
+            assertEquals("x=$x", 2, g.lives)
         }
+    }
+
+    @Test fun multiballDrainCostsNoLifeUntilTheLastBall() {
+        val g = FlipperGame()
+        g.restart()
+        g.place(462f, 1300f, 0f, 0f)
+        g.addBall(462f, 1250f, 0f, 0f)
+        assertTrue(g.multiball)
+        g.run(3f)
+        assertEquals("una vita sola per due palline perse insieme", 2, g.lives)
+    }
+
+    @Test fun allTargetsDownStartsMultiball() {
+        val g = FlipperGame()
+        g.restart()
+        // Sotto ogni bersaglio, verso l'alto: li abbatte uno alla volta.
+        for (t in g.targets) {
+            g.place((t.seg.ax + t.seg.bx) / 2, t.seg.ay + 60f, 0f, -900f)
+            g.run(0.1f)
+        }
+        assertTrue(g.targets.all { it.down })
+        g.place(445f, 300f, 0f, 0f)
+        g.run(0.05f)
+        assertEquals("MULTIBALL!", g.banner)
+    }
+
+    @Test fun newGameHasABallOnThePlungerBeforeRestart() {
+        val g = FlipperGame()
+        assertEquals(1, g.balls.size)
+        g.press(left = false, down = true)
+        g.run(0.5f)
+        g.press(left = false, down = false)
+        assertEquals(FPhase.PLAYING, g.phase)
     }
 }

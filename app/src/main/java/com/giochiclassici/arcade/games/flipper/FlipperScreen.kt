@@ -51,6 +51,7 @@ import com.giochiclassici.arcade.core.Services
 import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
+import com.giochiclassici.arcade.ui.LivesBox
 import com.giochiclassici.arcade.ui.Neon
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.ParticleSystem
@@ -60,8 +61,8 @@ import com.giochiclassici.arcade.ui.TutorialOverlay
 
 private const val BEST_KEY = "best_flipper"
 
-private data class FHud(val score: Int, val ball: Int, val multiplier: Int, val phase: FPhase)
-private fun FlipperGame.hud() = FHud(score, ball, multiplier, phase)
+private data class FHud(val score: Int, val lives: Int, val level: Int, val multiplier: Int, val phase: FPhase, val banner: String?)
+private fun FlipperGame.hud() = FHud(score, lives, level, multiplier, phase, banner.takeIf { bannerTime > 0f })
 
 @Composable
 fun FlipperScreen(onExit: () -> Unit) {
@@ -86,6 +87,9 @@ fun FlipperScreen(onExit: () -> Unit) {
                 FEvent.LAUNCH -> { Audio.play(Sfx.PowerUp, rate = 0.8f); Haptics.bump() }
                 FEvent.DRAIN -> { Audio.play(Sfx.LifeLost); Haptics.heavy() }
                 FEvent.OVER -> Audio.play(Sfx.Die)
+                FEvent.LEVEL_UP -> { Audio.play(Sfx.Win); Haptics.heavy(); particles.burst(x, y, Neon.Cyan, 60, 700f, 8f, 1.1f, gravity = 300f) }
+                FEvent.EXTRA_BALL -> { Audio.play(Sfx.PowerUp); Haptics.bump(); particles.burst(x, y, Neon.Red, 30, 450f, 6f, 0.8f) }
+                FEvent.MULTIBALL -> { Audio.play(Sfx.Start); Haptics.bump() }
             }
         }
     }
@@ -120,17 +124,20 @@ fun FlipperScreen(onExit: () -> Unit) {
                 onHelp = { game.pause(); showTutorial = true },
                 onPause = { game.pause() },
             ) {
-                StatBox("Punti", hud.score.toString(), accent)
-                StatBox("Palla", "${hud.ball}/${FlipperGame.BALLS}", Neon.Cyan)
-                StatBox("Molt.", "×${hud.multiplier}", Neon.Yellow)
-                if (startBest > 0) StatBox("Record", startBest.toString(), Neon.Yellow)
+                // Ogni casella prende la sua parte di barra: i numeri lunghi si rimpiccioliscono invece di uscire.
+                StatBox("Punti", hud.score.toString(), accent, Modifier.weight(1.6f))
+                StatBox("Liv.", hud.level.toString(), Neon.Cyan, Modifier.weight(1f))
+                StatBox("Molt.", "×${hud.multiplier}", Neon.Yellow, Modifier.weight(1f))
+                if (startBest > 0) StatBox("Record", startBest.toString(), Neon.Yellow, Modifier.weight(1.6f))
+                LivesBox(hud.lives, Modifier.weight(1f))
             }
             Box(Modifier.fillMaxSize()) {
                 FlipperBoard(game, particles, frame)
                 if (hud.phase == FPhase.READY && !showTutorial) {
                     LaunchHint(Modifier.align(Alignment.Center).padding(bottom = 120.dp))
                 }
-                DrainBanner(hud.phase == FPhase.DRAINED, hud.ball < FlipperGame.BALLS, Modifier.align(Alignment.Center))
+                DrainBanner(hud.phase == FPhase.DRAINED, hud.lives > 0, Modifier.align(Alignment.Center))
+                PrizeBanner(hud.banner, Modifier.align(Alignment.TopCenter).padding(top = 90.dp))
             }
         }
 
@@ -138,7 +145,7 @@ fun FlipperScreen(onExit: () -> Unit) {
             visible = hud.phase == FPhase.PAUSED && !showTutorial,
             accent = accent,
             title = "PAUSA",
-            lines = listOf("Punti" to hud.score.toString(), "Palla" to "${hud.ball}/${FlipperGame.BALLS}", "Record" to best.toString()),
+            lines = listOf("Punti" to hud.score.toString(), "Livello" to hud.level.toString(), "Vite" to hud.lives.toString(), "Record" to best.toString()),
             highlight = null,
             primary = "Riprendi" to { game.resume() },
             tertiary = "Ricomincia" to restart,
@@ -148,7 +155,7 @@ fun FlipperScreen(onExit: () -> Unit) {
             visible = hud.phase == FPhase.OVER,
             accent = accent,
             title = "GAME OVER",
-            lines = listOf("Punti" to hud.score.toString(), "Record" to best.toString()),
+            lines = listOf("Punti" to hud.score.toString(), "Livello" to hud.level.toString(), "Record" to best.toString()),
             highlight = if (hud.score > startBest) "★ NUOVO RECORD! ★" else null,
             primary = "Riprova" to restart,
             secondary = "Menu" to exit,
@@ -167,6 +174,16 @@ fun FlipperScreen(onExit: () -> Unit) {
 private fun DrainBanner(visible: Boolean, more: Boolean, modifier: Modifier) {
     AnimatedVisibility(visible, modifier, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut()) {
         NeonText(if (more) "PALLA PERSA" else "ULTIMA PALLA PERSA", Neon.Red, 30.sp, textAlign = TextAlign.Center)
+    }
+}
+
+/** Livello nuovo, multiball e palla extra: la scritta resta un attimo in alto sul tavolo. */
+@Composable
+private fun PrizeBanner(text: String?, modifier: Modifier) {
+    var last by remember { mutableStateOf("") }
+    if (text != null) last = text
+    AnimatedVisibility(text != null, modifier, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut()) {
+        NeonText(last, Neon.Yellow, 30.sp, textAlign = TextAlign.Center)
     }
 }
 

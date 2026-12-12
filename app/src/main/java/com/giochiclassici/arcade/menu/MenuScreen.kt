@@ -107,7 +107,7 @@ enum class GameId(val title: String, val tagline: String, val color: Color) {
     PONG("PONG", "Il duello originale · 1v1 o 1vCPU", Neon.Teal),
     SUDOKU("SUDOKU", "Nove numeri, una sola soluzione", Neon.Yellow),
     TRIS("TRIS", "Tre in fila · 1v1 o 1vCPU", Neon.Purple),
-    FLIPPER("FLIPPER", "Bumper, fionde e tre palline", Neon.Red),
+    FLIPPER("FLIPPER", "Livelli, multiball e palline extra", Neon.Red),
 }
 
 @Composable

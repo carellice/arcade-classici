@@ -24,7 +24,19 @@ fun flipperTutorial(): List<TutorialPage> = listOf(
     ) { Art(touch = 1) },
     TutorialPage(
         "Fai punti",
-        "Bumper, fionde e bersagli verdi danno punti. Accendi le quattro luci in alto per alzare il moltiplicatore. Hai tre palline!",
+        "Bumper, fionde e bersagli verdi danno punti. Accendi le quattro luci in alto per alzare il moltiplicatore, fino a ×5.",
+    ) { Art(touch = -1) },
+    TutorialPage(
+        "Livelli",
+        "Abbatti tutti i bersagli verdi e accendi tutte le luci in alto, in qualsiasi ordine: passi di livello. Ricevi un bonus e una pallina in più, i bumper cambiano posto e il tavolo diventa un po' più veloce.",
+    ) { Art(touch = -1) },
+    TutorialPage(
+        "Multiball",
+        "Quando abbatti tutti i bersagli verdi partono due palline in più. Finché ne hai più di una in gioco ogni punto vale doppio, e perderne una non costa vite.",
+    ) { Art(touch = -1) },
+    TutorialPage(
+        "Vite",
+        "Parti con tre palline: il cuore in alto mostra quante te ne restano. Ne guadagni una ogni 25.000 punti, a ogni livello e accendendo le luci col moltiplicatore già a ×5. Ne perdi una solo quando sul tavolo non ne resta nessuna.",
     ) { Art(touch = -1) },
 )
 

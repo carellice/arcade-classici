@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 enum class FPhase { READY, PLAYING, PAUSED, DRAINED, OVER }
 
 /** Cosa succede sul tavolo: la schermata ci aggancia suoni, vibrazione e particelle. */
-enum class FEvent { FLIPPER, WALL, BUMPER, SLING, TARGET, TARGETS_DONE, ROLLOVER, ROLLOVERS_DONE, LAUNCH, DRAIN, OVER }
+enum class FEvent { FLIPPER, WALL, BUMPER, SLING, TARGET, TARGETS_DONE, ROLLOVER, ROLLOVERS_DONE, LAUNCH, DRAIN, OVER, LEVEL_UP, EXTRA_BALL, MULTIBALL }
 
 class Seg(val ax: Float, val ay: Float, val bx: Float, val by: Float)
 
@@ -22,6 +22,12 @@ class Sling(val a: Seg, val others: List<Seg>) { var flash = 0f }
 class DropTarget(val seg: Seg) { var down = false; var flash = 0f }
 
 class Rollover(val x: Float, val y: Float) { var lit = false; var inside = false }
+
+/** Una pallina sul tavolo: con la multiball ce n'è più d'una. */
+class Ball(var x: Float, var y: Float, var vx: Float = 0f, var vy: Float = 0f) {
+    val trail = ArrayDeque<Pair<Float, Float>>()
+    var stuck = 0f
+}
 
 class Flipper(val px: Float, val py: Float, val left: Boolean) {
     var angle = REST
@@ -47,15 +53,29 @@ class Flipper(val px: Float, val py: Float, val left: Boolean) {
  */
 class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, _ -> }) {
     var score = 0; private set
-    var ball = 1; private set
+    /** Palline rimaste, compresa quella in gioco: se ne perde una solo quando sul tavolo non ne resta nessuna. */
+    var lives = BALLS; private set
+    var level = 1; private set
     var multiplier = 1; private set
     var phase = FPhase.READY; private set
 
+    val balls = arrayListOf(Ball(LANE_X, REST_Y))
+    val multiball get() = balls.size > 1
+    /** La pallina in calcolo: le collisioni lavorano qui. Fuori da update() è la prima pallina. */
     var bx = LANE_X; private set
     var by = REST_Y; private set
     var vx = 0f; private set
     var vy = 0f; private set
-    val trail = ArrayDeque<Pair<Float, Float>>()
+
+    /** Scritta grande a centro tavolo (livello, multiball, pallina extra) e quanto resta da mostrarla. */
+    var banner = ""; private set
+    var bannerTime = 0f; private set
+    // Il livello si completa abbattendo tutti i bersagli e accendendo tutte le luci, in qualsiasi ordine.
+    private var targetsDone = false
+    private var rolloversDone = false
+    private var nextExtra = EXTRA_EVERY
+    private var pendingBalls = 0
+    private var launchTimer = 0f
 
     /** Carica della molla, da 0 a 1, mentre si tiene premuto prima del lancio. */
     var charge = 0f; private set
@@ -63,14 +83,14 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
     var clock = 0f; private set
     private var drainTimer = 0f
     private var targetsResetAt = -1f
-    private var stuckTime = 0f
 
     val leftFlipper = Flipper(290f, 1445f, left = true)
     val rightFlipper = Flipper(634f, 1445f, left = false)
     val flippers = listOf(leftFlipper, rightFlipper)
 
     val walls: List<Seg>
-    val bumpers = listOf(Bumper(290f, 430f, 50f), Bumper(600f, 430f, 50f), Bumper(445f, 620f, 50f))
+    /** I bumper cambiano disposizione a ogni livello. */
+    var bumpers = layout(1); private set
     val slings: List<Sling>
     /** Paletto in alto a sinistra: devia la pallina che scorre sull'arco verso i bumper. */
     val posts = listOf(Bumper(115f, 395f, 20f))
@@ -110,18 +130,25 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
     val inLane get() = bx > 885f
 
     fun restart() {
-        score = 0; ball = 1; multiplier = 1
+        score = 0; lives = BALLS; level = 1; multiplier = 1
+        bumpers = layout(1)
+        targetsDone = false; rolloversDone = false
+        nextExtra = EXTRA_EVERY; pendingBalls = 0; bannerTime = 0f; targetsResetAt = -1f
         targets.forEach { it.down = false }
         rollovers.forEach { it.lit = false }
         newBall()
     }
 
     private fun newBall() {
-        bx = LANE_X; by = REST_Y; vx = 0f; vy = 0f
-        charge = 0f; charging = false; stuckTime = 0f
-        trail.clear()
+        balls.clear()
+        balls += Ball(LANE_X, REST_Y)
+        load(balls[0])
+        charge = 0f; charging = false
         phase = FPhase.READY
     }
+
+    private fun load(b: Ball) { bx = b.x; by = b.y; vx = b.vx; vy = b.vy }
+    private fun store(b: Ball) { b.x = bx; b.y = by; b.vx = vx; b.vy = vy }
 
     fun pause() { if (phase == FPhase.PLAYING || phase == FPhase.READY) { prevPhase = phase; phase = FPhase.PAUSED; charging = false; charge = 0f } }
     private var prevPhase = FPhase.PLAYING
@@ -141,8 +168,9 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
 
     private fun launch() {
         charging = false
-        vy = -(1800f + 800f * charge)
-        vx = 0f
+        balls[0].vy = -(1800f + 800f * charge)
+        balls[0].vx = 0f
+        load(balls[0])
         charge = 0f
         phase = FPhase.PLAYING
         onEvent(FEvent.LAUNCH, bx, by)
@@ -154,6 +182,7 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
         for (s in slings) s.flash = max(0f, s.flash - dt * 5f)
         for (p in posts) p.flash = max(0f, p.flash - dt * 5f)
         for (t in targets) t.flash = max(0f, t.flash - dt * 4f)
+        bannerTime = max(0f, bannerTime - dt)
         when (phase) {
             FPhase.READY -> {
                 if (charging) charge = min(1f, charge + dt * 1.2f)
@@ -164,7 +193,7 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
                 drainTimer -= dt
                 moveFlippers(dt)
                 if (drainTimer <= 0f) {
-                    if (ball >= BALLS) { phase = FPhase.OVER; onEvent(FEvent.OVER, bx, by) } else { ball++; newBall() }
+                    if (lives <= 0) { phase = FPhase.OVER; onEvent(FEvent.OVER, bx, by) } else newBall()
                 }
                 return
             }
@@ -173,37 +202,63 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
         }
         if (targetsResetAt in 0f..clock) { targets.forEach { it.down = false }; targetsResetAt = -1f }
 
-        val speed = sqrt(vx * vx + vy * vy)
-        val steps = max(1, ceil(max(speed, 600f) * dt / 7f).toInt())
-        val h = dt / steps
-        repeat(steps) {
-            moveFlippers(h)
-            vy += GRAVITY * h
-            bx += vx * h; by += vy * h
-            collide()
-        }
-        trail.addFirst(bx to by)
-        while (trail.size > 8) trail.removeLast()
-        sensors()
-        // Pallina ferma fuori dai flipper alzati: una piccola spinta la libera.
-        stuckTime = if (vx * vx + vy * vy < 40f * 40f && flippers.none { it.pressed }) stuckTime + dt else 0f
-        if (stuckTime > 1.5f && !inLane) {
-            vy = -600f; vx = if (bx < 462f) 250f else -250f
-            stuckTime = 0f
-        }
-        // Ricaduta nel corridoio: la pallina torna sulla molla e si rilancia.
-        if (inLane && by > REST_Y - 4f && abs(vy) < 80f && abs(vx) < 80f) {
-            bx = LANE_X; by = REST_Y; vx = 0f; vy = 0f
-            phase = FPhase.READY
-            flippers.forEach { it.pressed = false }
+        // Le palline della multiball partono dal corridoio una alla volta, quando è libero.
+        if (pendingBalls > 0) {
+            launchTimer -= dt
+            if (launchTimer <= 0f && balls.none { it.x > 885f && it.y > 1200f }) {
+                balls += Ball(LANE_X, REST_Y, 0f, -2400f)
+                pendingBalls--; launchTimer = 0.6f
+                onEvent(FEvent.LAUNCH, LANE_X, REST_Y)
+            }
         }
 
-        if (by > 1760f) {
+        val speed = balls.maxOf { sqrt(it.vx * it.vx + it.vy * it.vy) }
+        val steps = max(1, ceil(max(speed, 600f) * dt / 7f).toInt())
+        val h = dt / steps
+        val g = GRAVITY * min(1.4f, 1f + 0.06f * (level - 1))
+        repeat(steps) {
+            moveFlippers(h)
+            for (b in balls) {
+                load(b)
+                vy += g * h
+                bx += vx * h; by += vy * h
+                collide()
+                store(b)
+            }
+        }
+        sensors()
+        val lost = ArrayList<Ball>()
+        for (b in balls) {
+            load(b)
+            b.trail.addFirst(bx to by)
+            while (b.trail.size > 8) b.trail.removeLast()
+            // Pallina ferma fuori dai flipper alzati: una piccola spinta la libera.
+            b.stuck = if (vx * vx + vy * vy < 40f * 40f && flippers.none { it.pressed }) b.stuck + dt else 0f
+            if (b.stuck > 1.5f && !inLane) {
+                vy = -600f; vx = if (bx < 462f) 250f else -250f
+                b.stuck = 0f
+            }
+            // Ricaduta nel corridoio: da sola torna sulla molla e si rilancia a mano; in multiball riparte da sé.
+            if (inLane && by > REST_Y - 4f && abs(vy) < 80f && abs(vx) < 80f) {
+                bx = LANE_X; by = REST_Y; vx = 0f
+                if (balls.size == 1) {
+                    vy = 0f
+                    phase = FPhase.READY
+                    flippers.forEach { it.pressed = false }
+                } else vy = -2400f
+            }
+            if (by > 1760f) lost += b
+            store(b)
+        }
+        balls.removeAll(lost)
+        if (balls.isEmpty()) {
+            lives--
+            pendingBalls = 0
             phase = FPhase.DRAINED
             drainTimer = 1.4f
             flippers.forEach { it.pressed = false }
             onEvent(FEvent.DRAIN, bx, 1700f)
-        }
+        } else load(balls[0])
     }
 
     private fun moveFlippers(h: Float) {
@@ -231,6 +286,9 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
                 if (targets.all { it.down }) {
                     add(1500); onEvent(FEvent.TARGETS_DONE, 445f, 880f)
                     targetsResetAt = clock + 1.2f
+                    targetsDone = true
+                    startMultiball()
+                    checkLevel()
                 }
             }
         }
@@ -307,36 +365,91 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
 
     private fun sensors() {
         for (r in rollovers) {
-            val hit = abs(bx - r.x) < 34f && abs(by - r.y) < 34f
+            val hit = balls.any { abs(it.x - r.x) < 34f && abs(it.y - r.y) < 34f }
             if (hit && !r.inside && !r.lit) {
                 r.lit = true; add(50); onEvent(FEvent.ROLLOVER, r.x, r.y)
                 if (rollovers.all { it.lit }) {
-                    multiplier = min(5, multiplier + 1)
                     rollovers.forEach { it.lit = false }
                     add(1000)
+                    // Col moltiplicatore già al massimo, le luci regalano una pallina.
+                    if (multiplier < 5) multiplier++ else extraBall()
                     onEvent(FEvent.ROLLOVERS_DONE, 445f, 235f)
+                    rolloversDone = true
+                    checkLevel()
                 }
             }
             r.inside = hit
         }
     }
 
-    private fun add(points: Int) { score += points * multiplier }
+    /** Due palline in più (fino a tre sul tavolo), lanciate dal corridoio. */
+    private fun startMultiball() {
+        val more = MAX_BALLS - balls.size - pendingBalls
+        if (more <= 0) return
+        pendingBalls += more
+        launchTimer = 0.5f
+        show("MULTIBALL!")
+        onEvent(FEvent.MULTIBALL, 445f, 880f)
+    }
+
+    /** Bersagli e luci completati: livello nuovo, con bonus, una pallina in più e i bumper in un'altra disposizione. */
+    private fun checkLevel() {
+        if (!targetsDone || !rolloversDone) return
+        targetsDone = false; rolloversDone = false
+        add(5000 * level)
+        level++
+        lives = min(MAX_LIVES, lives + 1)
+        bumpers = layout(level)
+        show("LIVELLO $level")
+        onEvent(FEvent.LEVEL_UP, 445f, 600f)
+    }
+
+    private fun extraBall() {
+        lives = min(MAX_LIVES, lives + 1)
+        show("PALLA EXTRA")
+        onEvent(FEvent.EXTRA_BALL, 445f, 1000f)
+    }
+
+    private fun show(text: String) { banner = text; bannerTime = 1.6f }
+
+    /** In multiball ogni punto vale doppio. */
+    private fun add(points: Int) {
+        score += points * multiplier * if (multiball) 2 else 1
+        while (score >= nextExtra) { nextExtra += EXTRA_EVERY; extraBall() }
+    }
 
     /** Solo per i test: mette la pallina in un punto con una velocità. */
     internal fun place(x: Float, y: Float, vx: Float, vy: Float) {
-        bx = x; by = y; this.vx = vx; this.vy = vy; phase = FPhase.PLAYING
+        balls.clear()
+        balls += Ball(x, y, vx, vy)
+        load(balls[0])
+        phase = FPhase.PLAYING
     }
+
+    /** Solo per i test: aggiunge una pallina in gioco. */
+    internal fun addBall(x: Float, y: Float, vx: Float, vy: Float) { balls += Ball(x, y, vx, vy) }
 
     companion object {
         const val W = 1000f
         const val H = 1700f
         const val R = 22f
         const val BALLS = 3
+        const val MAX_BALLS = 3
+        const val MAX_LIVES = 9
+        const val EXTRA_EVERY = 25_000
         const val GRAVITY = 1500f
         const val MAX_SPEED = 2800f
         const val LANE_X = 922f
         const val PLUNGER_Y = 1640f
         const val REST_Y = PLUNGER_Y - R
+
+        /** Disposizioni dei bumper, una per livello; dopo l'ultima si ricomincia, ma il tavolo resta più veloce. */
+        private val LAYOUTS = listOf(
+            listOf(Triple(290f, 430f, 50f), Triple(600f, 430f, 50f), Triple(445f, 620f, 50f)),
+            listOf(Triple(230f, 470f, 44f), Triple(445f, 390f, 44f), Triple(660f, 470f, 44f), Triple(445f, 640f, 40f)),
+            listOf(Triple(300f, 420f, 42f), Triple(590f, 420f, 42f), Triple(445f, 560f, 42f), Triple(320f, 720f, 34f), Triple(570f, 720f, 34f)),
+        )
+
+        fun layout(level: Int) = LAYOUTS[(level - 1) % LAYOUTS.size].map { (x, y, r) -> Bumper(x, y, r) }
     }
 }

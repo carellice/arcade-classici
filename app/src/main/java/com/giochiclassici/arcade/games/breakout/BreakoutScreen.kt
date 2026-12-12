@@ -59,6 +59,7 @@ import com.giochiclassici.arcade.core.Services
 import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
+import com.giochiclassici.arcade.ui.LivesBox
 import com.giochiclassici.arcade.ui.Neon
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.ResultPanel
@@ -174,33 +175,6 @@ private fun LevelClearBanner(visible: Boolean, level: Int, modifier: Modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             NeonText("LIVELLO $level", Neon.Cyan, 26.sp, textAlign = TextAlign.Center)
             NeonText("COMPLETATO!", Neon.Yellow, 34.sp, textAlign = TextAlign.Center)
-        }
-    }
-}
-
-@Composable
-private fun LivesBox(lives: Int) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("VITE", color = Neon.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        // Un solo cuore disegnato a mano (il glifo ♥ cambiava aspetto da un telefono all'altro) con dentro il numero di vite.
-        Box(Modifier.size(width = 32.dp, height = 28.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width; val h = size.height
-                val heart = Path().apply {
-                    moveTo(w / 2, h * 0.96f)
-                    cubicTo(w * 0.14f, h * 0.68f, -w * 0.02f, h * 0.38f, w * 0.12f, h * 0.16f)
-                    cubicTo(w * 0.26f, -h * 0.04f, w * 0.46f, h * 0.04f, w / 2, h * 0.24f)
-                    cubicTo(w * 0.54f, h * 0.04f, w * 0.74f, -h * 0.04f, w * 0.88f, h * 0.16f)
-                    cubicTo(w * 1.02f, h * 0.38f, w * 0.86f, h * 0.68f, w / 2, h * 0.96f)
-                    close()
-                }
-                drawPath(heart, Neon.Red.copy(alpha = 0.35f), style = Stroke(width = 6f))
-                drawPath(heart, Brush.verticalGradient(listOf(Neon.Red, Neon.Red.copy(alpha = 0.75f))))
-            }
-            Text(
-                lives.toString(), Modifier.padding(bottom = 3.dp), color = Color.White,
-                fontSize = 13.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace,
-            )
         }
     }
 }
