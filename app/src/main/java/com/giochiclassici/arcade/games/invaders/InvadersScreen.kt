@@ -60,6 +60,7 @@ import com.giochiclassici.arcade.core.AppState
 import com.giochiclassici.arcade.core.Services
 import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
+import com.giochiclassici.arcade.ui.LivesBox
 import com.giochiclassici.arcade.ui.Neon
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.ResultPanel
@@ -114,7 +115,7 @@ fun InvadersScreen(onExit: () -> Unit) {
                     StatBox("Ondata", game.wave.toString(), Neon.Cyan)
                     // Il record da battere, quello di inizio partita: solo se ce n'è uno.
                     if (startBest > 0) StatBox("Record", startBest.toString(), Neon.Yellow)
-                    StatBox("Vite", "♥".repeat(game.lives.coerceIn(0, 5)).ifEmpty { "-" }, Neon.Red)
+                    LivesBox(game.lives)
                 }
                 Box(Modifier.fillMaxSize()) {
                     InvadersBoard(game)
