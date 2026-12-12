@@ -110,6 +110,7 @@ enum class Sfx {
     Paddle, Brick, BrickHard, Wall, PowerUp, LifeLost, LevelClear,
     Laser, Invader, March, Ufo, ShieldHit,
     Move, Rotate, Lock, Line, Tetris,
+    Bumper,
 }
 
 internal object SfxLib {
@@ -182,6 +183,10 @@ internal object SfxLib {
             Sfx.Line -> mix(
                 arp(listOf("G5", "C6", "E6"), 0.05f, Wave.SQUARE, 0.25f, 0.28f, last = 0.18f),
                 tone(0.3f, Wave.NOISE, 6000f, 1200f, vol = 0.14f, curve = 2f),
+            )
+            Sfx.Bumper -> mix(
+                tone(0.09f, Wave.SQUARE, 1250f, 620f, duty = 0.25f, vol = 0.26f, curve = 1f),
+                tone(0.07f, Wave.NOISE, 6000f, 2500f, vol = 0.1f),
             )
             Sfx.Tetris -> mix(
                 arp(listOf("C5", "E5", "G5", "C6", "E6", "G6", "C7"), 0.05f, Wave.SQUARE, 0.25f, 0.3f, last = 0.4f),

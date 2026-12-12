@@ -21,6 +21,7 @@ import com.giochiclassici.arcade.audio.Audio
 import com.giochiclassici.arcade.audio.Songs
 import com.giochiclassici.arcade.games.blocks.BlocksScreen
 import com.giochiclassici.arcade.games.breakout.BreakoutScreen
+import com.giochiclassici.arcade.games.flipper.FlipperScreen
 import com.giochiclassici.arcade.games.invaders.InvadersScreen
 import com.giochiclassici.arcade.games.mines.MinesScreen
 import com.giochiclassici.arcade.games.snake.SnakeScreen
@@ -51,6 +52,7 @@ fun ArcadeApp() {
                 GameId.INVADERS.name -> Songs.invaders
                 GameId.BLOCKS.name -> Songs.blocks
                 GameId.PONG.name -> Songs.pong
+                GameId.FLIPPER.name -> Songs.flipper
                 // Un gioco di pensiero come Campo minato: la stessa musica tranquilla.
                 GameId.SUDOKU.name -> Songs.mines
                 GameId.TRIS.name -> Songs.mines
@@ -78,6 +80,7 @@ fun ArcadeApp() {
                 GameId.PONG.name -> PongScreen(onExit = exit)
                 GameId.SUDOKU.name -> SudokuScreen(onExit = exit)
                 GameId.TRIS.name -> TrisScreen(onExit = exit)
+                GameId.FLIPPER.name -> FlipperScreen(onExit = exit)
             }
         }
     }

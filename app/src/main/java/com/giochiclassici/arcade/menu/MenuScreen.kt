@@ -78,6 +78,7 @@ import com.giochiclassici.arcade.games.snake.drawApple
 import com.giochiclassici.arcade.games.snake.drawSnake
 import com.giochiclassici.arcade.games.pong.drawPongPreview
 import com.giochiclassici.arcade.games.tris.drawTrisPreview
+import com.giochiclassici.arcade.games.flipper.drawFlipperPreview
 import com.giochiclassici.arcade.ui.IconBtn
 import com.giochiclassici.arcade.ui.Raised
 import com.giochiclassici.arcade.ui.Surface3D
@@ -106,6 +107,7 @@ enum class GameId(val title: String, val tagline: String, val color: Color) {
     PONG("PONG", "Il duello originale · 1v1 o 1vCPU", Neon.Teal),
     SUDOKU("SUDOKU", "Nove numeri, una sola soluzione", Neon.Yellow),
     TRIS("TRIS", "Tre in fila · 1v1 o 1vCPU", Neon.Purple),
+    FLIPPER("FLIPPER", "Bumper, fionde e tre palline", Neon.Red),
 }
 
 @Composable
@@ -150,6 +152,7 @@ fun MenuScreen(onPlay: (GameId) -> Unit, onSettings: () -> Unit) {
                         GameId.BREAKOUT -> prefs.best("best_breakout").takeIf { it > 0 }?.let { "Record: $it" }
                         GameId.INVADERS -> prefs.best("best_invaders").takeIf { it > 0 }?.let { "Record: $it" }
                         GameId.BLOCKS -> prefs.best("best_blocks").takeIf { it > 0 }?.let { "Record: $it" }
+                        GameId.FLIPPER -> prefs.best("best_flipper").takeIf { it > 0 }?.let { "Record: $it" }
                         GameId.SUDOKU -> SudokuDiff.entries.reversed().firstNotNullOfOrNull { d ->
                             prefs.best(d.bestKey).takeIf { it > 0 }?.let { "Record ${d.label}: ${formatTime(it)}" }
                         }
@@ -298,6 +301,7 @@ private fun GamePreview(game: GameId) {
         when (game) {
             GameId.PONG -> drawPongPreview(t)
             GameId.TRIS -> drawTrisPreview(t)
+            GameId.FLIPPER -> drawFlipperPreview(t)
             GameId.SUDOKU -> {
                 // Griglia 3×3 che si riempie una casella alla volta.
                 val c = size.width / 3f

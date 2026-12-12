@@ -81,6 +81,18 @@ object Songs {
         )
     }
 
+    val flipper: Song by lazy {
+        build(
+            bpm = 132,
+            chords = "Am G F E Am G F E",
+            lead = """
+                A4 - C5 E5 A5 - G5 E5 | D5 - B4 - G4 - B4 D5 | C5 - F5 - A5 - G5 F5 | E5 - G#5 - B5 - - -
+                A5 - E5 - C5 - E5 A5 | B5 - G5 - D5 - G5 B5 | C6 - A5 - F5 - A5 C6 | B5 - G#5 - E5 - . .
+            """,
+            drums = "x h s h x x s o",
+        )
+    }
+
     val pong: Song by lazy {
         build(
             bpm = 124,
