@@ -1,6 +1,8 @@
 package com.giochiclassici.arcade.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -42,6 +44,10 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -113,7 +119,7 @@ fun Modifier.pressable(sound: Boolean = true, onClick: () -> Unit): Modifier = c
 }
 
 // ---------------------------------------------------------------------------
-// Sistema 3D: superfici in rilievo (tasti, schede, pannelli) e superfici incavate
+// Sistema "cabinato": tasti e pannelli a pixel con spessore pieno, bordo scuro e niente aloni.
 // ---------------------------------------------------------------------------
 
 /** Colori di una superficie in rilievo. */
@@ -125,82 +131,63 @@ class Surface3D(
     val glow: Color? = null,
 ) {
     companion object {
-        /** Tasto colorato pieno (azione principale). */
+        /** Tasto colorato pieno (azione principale), come un pulsante da cabinato. */
         fun solid(c: Color) = Surface3D(
-            faceTop = lerp(c, Color.White, 0.38f),
-            faceBottom = lerp(c, Color.Black, 0.08f),
-            side = lerp(c, Color.Black, 0.55f),
-            rim = Color.White.copy(alpha = 0.45f),
+            faceTop = lerp(c, Color.White, 0.5f),
+            faceBottom = c,
+            side = lerp(c, Color.Black, 0.6f),
+            rim = Neon.Bezel,
             glow = c,
         )
 
-        /** Tasto scuro con accento colorato (azione secondaria). */
+        /** Tasto in plastica scura con bordo colorato (azione secondaria). */
         fun dark(accent: Color) = Surface3D(
-            faceTop = lerp(Color(0xFF2E2575), accent, 0.10f),
-            faceBottom = Color(0xFF19133F),
-            side = lerp(Color(0xFF07051A), accent, 0.25f),
-            rim = accent.copy(alpha = 0.55f),
+            faceTop = lerp(Neon.PanelHi, accent, 0.22f),
+            faceBottom = Neon.Plastic,
+            side = Color(0xFF0B0A10),
+            rim = accent.copy(alpha = 0.9f),
         )
 
-        /** Pannello / scheda grande. */
+        /** Pannello / schermo grande. */
         fun panel(accent: Color) = Surface3D(
-            faceTop = Color(0xFF2A2068),
-            faceBottom = Color(0xFF151038),
-            side = lerp(Color(0xFF05040F), accent, 0.45f),
-            rim = accent.copy(alpha = 0.85f),
+            faceTop = lerp(Color(0xFF15131C), accent, 0.18f),
+            faceBottom = Color(0xFF110F17),
+            side = lerp(Neon.Bezel, accent, 0.4f),
+            rim = accent,
             glow = accent,
         )
     }
 }
 
-/** Disegna una superficie in rilievo: ombra, fianco, faccia con gradiente, riflesso e bordo. */
+/** Lato dello scalino degli angoli a pixel, ricavato dal vecchio raggio. */
+private fun DrawScope.stepFor(corner: Float) = (corner / 5f).coerceIn(2f * density, 4f * density)
+
+/** Disegna una superficie in rilievo: ombra netta, fianco pieno, faccia piatta con filo di luce e bordo. */
 fun DrawScope.drawRaised(
     s: Surface3D,
     depth: Float,
     press: Float,
     corner: Float,
-    glowSize: Float = 0f,
+    @Suppress("UNUSED_PARAMETER") glowSize: Float = 0f,
 ) {
     val w = size.width
     val fh = size.height - depth
-    val r = min(corner, min(w, fh) / 2f)
+    if (w <= 0f || fh <= 0f) return
+    val st = stepFor(corner)
     val off = depth * press
-    // Ombra morbida a terra
-    for (i in 1..3) {
-        val g = i * 2.5f * density
-        drawRoundRect(
-            Color.Black.copy(alpha = 0.16f * (1f - press * 0.5f)),
-            Offset(-g * 0.5f, depth + g * 0.6f), Size(w + g, fh),
-            CornerRadius(r + g),
-        )
-    }
-    // Alone neon
-    if (s.glow != null && glowSize > 0f) {
-        for (i in 3 downTo 1) {
-            val g = glowSize * i / 3f
-            drawRoundRect(
-                s.glow.copy(alpha = 0.07f),
-                Offset(-g, off - g), Size(w + 2 * g, fh + depth - off + 2 * g),
-                CornerRadius(r + g),
-            )
-        }
-    }
-    // Fianco (spessore)
-    drawRoundRect(s.side, Offset(0f, depth), Size(w, fh), CornerRadius(r))
+    val line = 2f * density
+    // Ombra netta, spostata in basso a destra come negli sprite
+    drawPath(pixelRectPath(line, depth + line, w, fh, st), Color.Black.copy(alpha = 0.45f * (1f - press * 0.6f)))
+    // Fianco
+    drawPath(pixelRectPath(0f, depth, w, fh, st), s.side)
     // Faccia
-    drawRoundRect(
-        Brush.verticalGradient(listOf(s.faceTop, s.faceBottom), off, off + fh),
-        Offset(0f, off), Size(w, fh), CornerRadius(r),
-    )
-    // Riflesso lucido nella metà superiore
-    val inset = 2f * density
-    val glossH = min(fh * 0.5f, 30f * density)
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0f)), off + inset, off + inset + glossH),
-        Offset(inset, off + inset), Size(w - 2 * inset, glossH), CornerRadius(min(r - inset, glossH / 2f)),
-    )
-    // Bordo luminoso
-    drawRoundRect(s.rim, Offset(0f, off), Size(w, fh), CornerRadius(r), style = Stroke(1.4f * density))
+    val face = pixelRectPath(0f, off, w, fh, st)
+    drawPath(face, s.faceBottom)
+    // Filo di luce in alto e d'ombra in basso, dentro la faccia
+    drawRect(s.faceTop, Offset(st * 2f, off + st), Size(w - st * 4f, line))
+    drawRect(s.side.copy(alpha = 0.55f), Offset(st * 2f, off + fh - st - line), Size(w - st * 4f, line))
+    // Bordo
+    drawPath(face, s.rim, style = Stroke(line))
 }
 
 /**
@@ -221,7 +208,7 @@ fun Raised(
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(stiffness = 1200f), label = "press3d")
+    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(stiffness = 1600f), label = "press3d")
     val clickMod = if (onClick != null && onLongClick != null) {
         Modifier.combinedClickable(src, null, onLongClick = { Haptics.bump(); onLongClick() }) {
             if (sound) Audio.play(Sfx.Click)
@@ -250,74 +237,53 @@ fun Raised(
     }
 }
 
-/** Superficie incavata (binari, contenitori dell'HUD). */
+/** Superficie incavata (display dell'HUD, binari): vetro nero con ombra interna. */
 fun Modifier.recessed(corner: Dp = 18.dp): Modifier = drawBehind {
-    val r = CornerRadius(min(corner.toPx(), size.minDimension / 2))
-    drawRoundRect(Color(0xFF08061A), cornerRadius = r)
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), 0f, 10.dp.toPx()),
-        cornerRadius = r,
-    )
-    drawRoundRect(Color.White.copy(alpha = 0.10f), cornerRadius = r, style = Stroke(1.dp.toPx()))
-    drawRoundRect(
-        Color.Black.copy(alpha = 0.5f), Offset(0f, 0f), Size(size.width, size.height - 1.dp.toPx()),
-        cornerRadius = r, style = Stroke(1.5.dp.toPx()),
-    )
+    val st = stepFor(corner.toPx())
+    val p = pixelRectPath(0f, 0f, size.width, size.height, st)
+    drawPath(p, Color(0xFF060509))
+    drawRect(Color.Black.copy(alpha = 0.6f), Offset(st * 2f, 0f), Size(size.width - st * 4f, 3.dp.toPx()))
+    drawPath(p, Color.White.copy(alpha = 0.09f), style = Stroke(1.5.dp.toPx()))
 }
 
 // ---------------------------------------------------------------------------
 
+/** Testo dei titoli e dei numeri: font a pixel. I parametri di prima restano per compatibilità. */
 @Composable
 fun NeonText(
     text: String,
     color: Color,
     fontSize: TextUnit,
     modifier: Modifier = Modifier,
-    weight: FontWeight = FontWeight.Black,
-    letterSpacing: TextUnit = 2.sp,
+    @Suppress("UNUSED_PARAMETER") weight: FontWeight = FontWeight.Black,
+    @Suppress("UNUSED_PARAMETER") letterSpacing: TextUnit = 2.sp,
     glow: Float = 22f,
     textAlign: TextAlign? = null,
-    fontFamily: FontFamily? = null,
+    @Suppress("UNUSED_PARAMETER") fontFamily: FontFamily? = null,
     autoSize: TextAutoSize? = null,
 ) {
-    Text(
-        text,
-        modifier,
-        maxLines = if (autoSize != null) 1 else Int.MAX_VALUE,
-        softWrap = autoSize == null,
-        autoSize = autoSize,
-        color = color,
-        fontSize = fontSize,
-        fontWeight = weight,
-        letterSpacing = letterSpacing,
-        textAlign = textAlign,
-        fontFamily = fontFamily,
-        style = TextStyle(shadow = Shadow(color.copy(alpha = 0.85f), Offset.Zero, glow)),
+    PixelText(
+        text, color, fontSize, modifier,
+        textAlign = textAlign ?: TextAlign.Start,
+        bloom = glow >= 24f,
+        autoFit = autoSize != null,
     )
 }
 
-/** Testo in rilievo (con ombra scura sotto), per titoli e tasti. */
+/** Testo a pixel con ombra netta, per titoli e tasti. */
 @Composable
 fun EmbossText(
     text: String,
     color: Color,
     fontSize: TextUnit,
     modifier: Modifier = Modifier,
-    letterSpacing: TextUnit = 2.sp,
+    @Suppress("UNUSED_PARAMETER") letterSpacing: TextUnit = 2.sp,
     shadow: Color = Color.Black.copy(alpha = 0.45f),
 ) {
-    Text(
-        text,
-        modifier,
-        color = color,
-        fontSize = fontSize,
-        fontWeight = FontWeight.Black,
-        letterSpacing = letterSpacing,
-        style = TextStyle(shadow = Shadow(shadow, Offset(0f, 2.5f), 2f)),
-    )
+    PixelText(text, color, fontSize, modifier, shadow = shadow)
 }
 
-/** Tasto 3D principale. [filled] = colore pieno, altrimenti scuro con accento. */
+/** Tasto principale. [filled] = colore pieno, altrimenti plastica scura con bordo colorato. */
 @Composable
 fun NeonButton(
     text: String,
@@ -331,42 +297,41 @@ fun NeonButton(
         modifier,
         corner = 16.dp,
         depth = 6.dp,
-        glow = if (filled) 10.dp else 0.dp,
         onClick = onClick,
     ) {
-        EmbossText(
+        PixelText(
             text.uppercase(),
-            if (filled) Neon.Bg0 else color,
-            16.sp,
-            Modifier.padding(horizontal = 22.dp, vertical = 15.dp),
-            shadow = if (filled) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.6f),
+            if (filled) Neon.Bezel else color,
+            15.sp,
+            Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
+            textAlign = TextAlign.Center,
+            shadow = if (filled) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.7f),
+            autoFit = true,
         )
     }
 }
 
-/** Tasto rotondo 3D con icona. */
+/** Tasto quadrato a pixel con icona. */
 @Composable
 fun IconBtn(
     color: Color,
     modifier: Modifier = Modifier,
     size: Dp = 46.dp,
+    description: String? = null,
     onClick: () -> Unit,
     icon: DrawScope.(Color) -> Unit,
 ) {
     val depth = 4.dp
     Raised(
-        Surface3D(
-            faceTop = lerp(Color(0xFF332A7A), color, 0.28f),
-            faceBottom = lerp(Color(0xFF1A1442), color, 0.08f),
-            side = lerp(Color(0xFF05040F), color, 0.35f),
-            rim = color.copy(alpha = 0.7f),
+        Surface3D.dark(color),
+        modifier.size(size, size + depth).then(
+            if (description != null) Modifier.semantics { contentDescription = description; role = Role.Button } else Modifier
         ),
-        modifier.size(size, size + depth),
-        corner = size,
+        corner = 20.dp,
         depth = depth,
         onClick = onClick,
     ) {
-        Canvas(Modifier.size(size * 0.44f)) { icon(color) }
+        Canvas(Modifier.size(size * 0.46f)) { icon(color) }
     }
 }
 
@@ -374,43 +339,41 @@ fun IconBtn(
 fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // Se lo spazio non basta, etichetta e valore si rimpiccioliscono invece di andare a capo o tagliarsi.
-        Text(
-            label.uppercase(), color = Neon.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
-            maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(6.sp, 10.sp, 0.5.sp),
-        )
-        NeonText(value, color, 21.sp, fontFamily = FontFamily.Monospace, letterSpacing = 0.sp, glow = 14f, autoSize = TextAutoSize.StepBased(10.sp, 21.sp, 0.5.sp))
+        PixelText(label.uppercase(), Neon.TextDim, 9.sp, autoFit = true, shadow = null)
+        Spacer(Modifier.height(3.dp))
+        PixelText(value, color, 20.sp, autoFit = true)
     }
 }
 
-/** Le vite come in Breakout: un solo cuore disegnato con dentro il numero. */
+private val HEART = listOf(
+    ".##...##.",
+    "####.####",
+    "#########",
+    "#########",
+    ".#######.",
+    "..#####..",
+    "...###...",
+    "....#....",
+)
+
+/** Le vite: un cuore a pixel con dentro il numero. */
 @Composable
 fun LivesBox(lives: Int, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("VITE", color = Neon.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
-        // Un solo cuore disegnato a mano (il glifo ♥ cambiava aspetto da un telefono all'altro) con dentro il numero di vite.
-        Box(Modifier.size(width = 32.dp, height = 28.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width; val h = size.height
-                val heart = Path().apply {
-                    moveTo(w / 2, h * 0.96f)
-                    cubicTo(w * 0.14f, h * 0.68f, -w * 0.02f, h * 0.38f, w * 0.12f, h * 0.16f)
-                    cubicTo(w * 0.26f, -h * 0.04f, w * 0.46f, h * 0.04f, w / 2, h * 0.24f)
-                    cubicTo(w * 0.54f, h * 0.04f, w * 0.74f, -h * 0.04f, w * 0.88f, h * 0.16f)
-                    cubicTo(w * 1.02f, h * 0.38f, w * 0.86f, h * 0.68f, w / 2, h * 0.96f)
-                    close()
-                }
-                drawPath(heart, Neon.Red.copy(alpha = 0.35f), style = Stroke(width = 6f))
-                drawPath(heart, Brush.verticalGradient(listOf(Neon.Red, Neon.Red.copy(alpha = 0.75f))))
-            }
-            Text(
-                lives.toString(), Modifier.padding(bottom = 3.dp), color = Color.White,
-                fontSize = 13.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace,
-            )
+        PixelText("VITE", Neon.TextDim, 9.sp, shadow = null)
+        Spacer(Modifier.height(3.dp))
+        Canvas(Modifier.size(width = 32.dp, height = 28.dp)) {
+            val px = size.width / 9f
+            val o = Offset(0f, (size.height - px * 8f) / 2f)
+            drawPixelArt(HEART, o + Offset(px * 0.6f, px * 0.6f), px, mapOf('#' to Color.Black.copy(alpha = 0.6f)))
+            drawPixelArt(HEART, o, px, mapOf('#' to Neon.Red))
+            drawRect(Color.White.copy(alpha = 0.7f), o + Offset(px, px), Size(px, px))
+            drawPixelText(lives.toString(), Offset(size.width / 2f, o.y + px * 3.4f), px * 0.55f, Color.White, Color(0xFF7A0F1A))
         }
     }
 }
 
-/** Barra superiore comune a tutti i giochi. */
+/** Barra superiore comune a tutti i giochi: tasti a pixel e display incassato con i numeri. */
 @Composable
 fun GameTopBar(
     accent: Color,
@@ -423,51 +386,60 @@ fun GameTopBar(
         Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBtn(accent, onClick = onBack) { back(it) }
+        IconBtn(accent, description = "Indietro", onClick = onBack) { back(it) }
         Spacer(Modifier.width(8.dp))
         Row(
-            Modifier.weight(1f).height(52.dp).recessed(16.dp).padding(horizontal = 6.dp),
+            Modifier.weight(1f).height(54.dp).recessed(16.dp).padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             center()
         }
         Spacer(Modifier.width(8.dp))
-        IconBtn(accent, onClick = onHelp) { help(it) }
+        IconBtn(accent, description = "Come si gioca", onClick = onHelp) { help(it) }
         if (onPause != null) {
             Spacer(Modifier.width(6.dp))
-            IconBtn(accent, onClick = onPause) { pause(it) }
+            IconBtn(accent, description = "Pausa", onClick = onPause) { pause(it) }
         }
     }
 }
 
-/** Pannello sovrapposto (pausa, game over, tutorial). */
+/**
+ * Pannello sovrapposto (pausa, game over, tutorial).
+ * Entra come l'accensione di un vecchio monitor: prima una linea, poi l'immagine che si apre.
+ */
 @Composable
 fun OverlayPanel(visible: Boolean, accent: Color, content: @Composable ColumnScope.() -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
+    AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(200))) {
+        val p by transition.animateFloat(
+            transitionSpec = { tween(if (targetState == EnterExitState.Visible) 460 else 220) },
+            label = "crt",
+        ) { if (it == EnterExitState.Visible) 1f else 0f }
         Box(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Color(0xD905040F)) }
+                .drawBehind { drawRect(Color(0xE0050407)) }
                 .pointerInput(Unit) { detectTapGestures { } },
             contentAlignment = Alignment.Center,
         ) {
             Raised(
                 Surface3D.panel(accent),
                 Modifier
-                    .animateEnterExit(
-                        enter = scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.85f),
-                        exit = scaleOut(targetScale = 0.9f),
-                    )
-                    .padding(22.dp)
+                    .graphicsLayer {
+                        val a = (p / 0.35f).coerceIn(0f, 1f)
+                        val b = ((p - 0.3f) / 0.7f).coerceIn(0f, 1f)
+                        scaleX = 0.2f + 0.8f * easeOutCubic(a)
+                        scaleY = 0.02f + 0.98f * easeOutBack(b)
+                        alpha = (p * 3f).coerceAtMost(1f)
+                    }
+                    .padding(20.dp)
                     .widthIn(max = 420.dp)
                     .fillMaxWidth(),
-                corner = 26.dp,
+                corner = 20.dp,
                 depth = 10.dp,
-                glow = 14.dp,
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(22.dp),
+                    Modifier.fillMaxWidth().padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     content = content,
@@ -475,6 +447,14 @@ fun OverlayPanel(visible: Boolean, accent: Color, content: @Composable ColumnSco
             }
         }
     }
+}
+
+/** Testo che lampeggia a scatti, come "INSERT COIN". */
+@Composable
+fun BlinkPixelText(text: String, color: Color, fontSize: TextUnit, modifier: Modifier = Modifier, period: Int = 900) {
+    val t by rememberTime()
+    val on = ((t * 1000f / period).toInt() % 2) == 0
+    PixelText(text, color, fontSize, modifier, textAlign = TextAlign.Center, alpha = if (on) 1f else 0.25f)
 }
 
 /** Pannello standard di fine partita / pausa. */
@@ -490,13 +470,13 @@ fun ResultPanel(
     tertiary: Pair<String, () -> Unit>? = null,
 ) {
     OverlayPanel(visible, accent) {
-        NeonText(title, accent, 32.sp, textAlign = TextAlign.Center)
+        PixelText(title, accent, 32.sp, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, bloom = true)
         if (highlight != null) {
-            NeonText(highlight, Neon.Yellow, 16.sp, glow = 16f, textAlign = TextAlign.Center)
+            BlinkPixelText(highlight, Neon.Yellow, 14.sp, Modifier.fillMaxWidth(), period = 450)
         }
         if (lines.isNotEmpty()) {
             Row(
-                Modifier.fillMaxWidth().recessed(16.dp).padding(vertical = 10.dp),
+                Modifier.fillMaxWidth().recessed(16.dp).padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 for ((l, v) in lines) StatBox(l, v, Neon.Text)

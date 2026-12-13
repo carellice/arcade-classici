@@ -453,85 +453,84 @@ class BreakoutGame(val worldH: Float) {
 
 // ---------- Disegno condiviso ----------
 
+/** Mattone a pixel: faccia piatta, smusso chiaro in alto a sinistra e scuro in basso a destra. */
 fun DrawScope.drawBrick(br: Brick, yOffset: Float = 0f, alpha: Float = 1f) {
-    val depth = br.h * 0.2f
-    val tl = Offset(br.x, br.y + yOffset)
-    val s = Size(br.w, br.h - depth)
-    val r = br.h * 0.26f
-    // Ombra e fianco: danno spessore al mattone
-    drawRoundRect(Color.Black, tl + Offset(0f, depth + 3f), s, CornerRadius(r), alpha = 0.35f * alpha)
-    val sideColor = if (br.steel) Color(0xFF353B4A) else lerp(br.color, Color.Black, 0.55f)
-    drawRoundRect(sideColor, tl + Offset(0f, depth), s, CornerRadius(r), alpha = alpha)
+    val u = br.h / 8f
+    val tl = Offset(br.x + u * 0.5f, br.y + yOffset + u * 0.5f)
+    val s = Size(br.w - u, br.h - u)
+    // Ombra netta
+    drawRect(Color.Black, tl + Offset(u, u), s, alpha = 0.4f * alpha)
     if (br.steel) {
-        drawRoundRect(
-            Brush.verticalGradient(listOf(Color(0xFFC9D1E0), Color(0xFF5B6478)), tl.y, tl.y + s.height),
-            tl, s, CornerRadius(r), alpha = alpha,
-        )
-        drawRoundRect(Color.White, tl, s, CornerRadius(r), alpha = 0.35f * alpha, style = Stroke(2f))
-        for (dx in listOf(0.15f, 0.85f)) drawCircle(Color(0xFF3A4152), 3.5f, tl + Offset(s.width * dx, s.height / 2), alpha = alpha)
+        drawRect(Color(0xFF2A2F3A), tl, s, alpha = alpha)
+        drawRect(Color(0xFFD6DCE8), tl, Size(s.width - u, s.height - u), alpha = alpha)
+        drawRect(Color(0xFF8A93A8), tl + Offset(u, u), Size(s.width - 2 * u, s.height - 2 * u), alpha = alpha)
+        // Rivetti
+        for (dx in listOf(0.15f, 0.85f)) drawRect(Color(0xFF3A4152), tl + Offset(s.width * dx - u, s.height / 2 - u), Size(u * 2, u * 2), alpha = alpha)
     } else {
         val dmg = 1f - br.hp / br.maxHp.toFloat()
-        val base = lerp(br.color, Color(0xFF2A2050), dmg * 0.45f)
-        glowRoundRect(
-            base, tl, s, r, glow = 9f, intensity = 0.22f * alpha,
-            fill = Brush.verticalGradient(listOf(lerp(base, Color.White, 0.3f), base, lerp(base, Color.Black, 0.25f)), tl.y, tl.y + s.height),
-        )
-        drawRoundRect(Color.White, tl + Offset(s.width * 0.08f, s.height * 0.12f), Size(s.width * 0.84f, s.height * 0.16f), CornerRadius(r), alpha = 0.3f * alpha)
-        // Indicatori di resistenza
+        val base = lerp(br.color, Color(0xFF2A2440), dmg * 0.45f)
+        drawRect(lerp(base, Color.Black, 0.5f), tl, s, alpha = alpha)
+        drawRect(lerp(base, Color.White, 0.45f), tl, Size(s.width - u, s.height - u), alpha = alpha)
+        drawRect(base, tl + Offset(u, u), Size(s.width - 2 * u, s.height - 2 * u), alpha = alpha)
+        // Resistenza: un quadratino bianco per ogni colpo in più che serve
         for (k in 1 until br.hp) {
-            val inset = 5f + (k - 1) * 5f
-            drawRoundRect(
-                Color.White, tl + Offset(inset, inset), Size(s.width - 2 * inset, s.height - 2 * inset),
-                CornerRadius(r * 0.6f), alpha = 0.45f * alpha, style = Stroke(2f),
-            )
+            drawRect(Color.White, Offset(tl.x + s.width / 2 + (k - br.hp / 2f) * u * 3f - u * 0.5f, tl.y + s.height / 2 - u), Size(u * 2, u * 2), alpha = 0.8f * alpha)
         }
         if (dmg > 0f) {
-            val p = Path().apply {
-                moveTo(tl.x + s.width * 0.3f, tl.y)
-                lineTo(tl.x + s.width * 0.42f, tl.y + s.height * 0.45f)
-                lineTo(tl.x + s.width * 0.34f, tl.y + s.height * 0.6f)
-                lineTo(tl.x + s.width * 0.48f, tl.y + s.height)
-                moveTo(tl.x + s.width * 0.42f, tl.y + s.height * 0.45f)
-                lineTo(tl.x + s.width * 0.62f, tl.y + s.height * 0.35f)
+            // Crepa a scalini
+            var x = tl.x + s.width * 0.3f
+            var y = tl.y + u
+            while (y < tl.y + s.height - u) {
+                drawRect(Color.Black, Offset(x, y), Size(u, u), alpha = 0.55f * alpha)
+                y += u; x += if (((y / u).toInt()) % 2 == 0) u else 0f
             }
-            drawPath(p, Color.Black, alpha = 0.5f * alpha, style = Stroke(2.5f))
         }
     }
-    if (br.flash > 0f) drawRoundRect(Color.White, tl, s, CornerRadius(r), alpha = br.flash * 0.7f * alpha)
+    if (br.flash > 0f) drawRect(Color.White, tl, s, alpha = br.flash * 0.7f * alpha)
 }
 
+/** Racchetta a pixel: corpo colorato con le due estremità rosse, come i vecchi cabinati. */
 fun DrawScope.drawPaddle(cx: Float, cy: Float, w: Float, h: Float, bounce: Float = 0f, color: Color = Neon.Cyan) {
-    val sq = 1f - bounce * 0.15f
-    val hh = h * sq
+    val u = h / 6f
+    val hh = h * (1f - bounce * 0.15f)
     val ww = w * (1f + bounce * 0.05f)
     val tl = Offset(cx - ww / 2, cy - hh / 2 + (h - hh))
-    drawRoundRect(Color.Black, tl + Offset(0f, h * 0.55f + 4f), Size(ww, hh), CornerRadius(hh / 2), alpha = 0.4f)
-    drawRoundRect(lerp(color, Color.Black, 0.6f), tl + Offset(0f, h * 0.4f), Size(ww, hh), CornerRadius(hh / 2))
-    glowRoundRect(
-        color, tl, Size(ww, hh), hh / 2, glow = 16f, intensity = 0.35f,
-        fill = Brush.verticalGradient(listOf(Color.White, color, lerp(color, Neon.Bg0, 0.4f)), tl.y, tl.y + hh),
-    )
-    drawRoundRect(Neon.Pink, Offset(cx - ww / 2 + 6f, tl.y + hh * 0.35f), Size(14f, hh * 0.3f), CornerRadius(4f))
-    drawRoundRect(Neon.Pink, Offset(cx + ww / 2 - 20f, tl.y + hh * 0.35f), Size(14f, hh * 0.3f), CornerRadius(4f))
+    val cap = u * 4f
+    drawRect(Color.Black, tl + Offset(u, u * 1.5f), Size(ww, hh), alpha = 0.45f)
+    // estremità
+    for (x in listOf(tl.x, tl.x + ww - cap)) {
+        drawRect(Color(0xFF7A1020), Offset(x, tl.y + u), Size(cap, hh - u * 2))
+        drawRect(Neon.Red, Offset(x, tl.y + u), Size(cap - u, hh - u * 3))
+    }
+    // corpo
+    drawRect(lerp(color, Color.Black, 0.55f), Offset(tl.x + cap, tl.y), Size(ww - cap * 2, hh))
+    drawRect(color, Offset(tl.x + cap, tl.y), Size(ww - cap * 2, hh - u))
+    drawRect(lerp(color, Color.White, 0.6f), Offset(tl.x + cap, tl.y + u), Size(ww - cap * 2, u))
 }
 
+/** Pallina a pixel (un quadrato con gli angoli tagliati) e scia di quadratini. */
 fun DrawScope.drawBall(b: Offset, r: Float, trail: List<Offset>, fire: Boolean) {
     val c = if (fire) Neon.Orange else Color.White
-    val glow = if (fire) Neon.Yellow else Neon.Cyan
+    val tc = if (fire) Neon.Yellow else Neon.Cyan
     for ((i, p) in trail.withIndex()) {
         val a = 1f - i / trail.size.toFloat()
-        drawCircle(glow, r * (0.3f + 0.7f * a), p, alpha = a * 0.25f)
+        val h = r * (0.3f + 0.6f * a)
+        drawRect(tc, p - Offset(h, h), Size(h * 2, h * 2), alpha = a * 0.3f)
     }
-    glowCircle(glow, b, r * 1.05f, r * 1.8f, 0.5f)
-    drawCircle(c, r * 0.85f, b)
+    val u = r / 2f
+    drawRect(Color.Black, b - Offset(r, r) + Offset(u, u), Size(r * 2, r * 2), alpha = 0.35f)
+    drawRect(c, b - Offset(r, r - u), Size(r * 2, r * 2 - u * 2))
+    drawRect(c, b - Offset(r - u, r), Size(r * 2 - u * 2, r * 2))
+    drawRect(Color.White.copy(alpha = 0.8f), b - Offset(r - u, r - u), Size(u, u))
 }
 
+/** Capsula del potenziamento: pillola a pixel che lampeggia. */
 fun DrawScope.drawCapsule(center: Offset, type: PowerType, time: Float) {
     val w = 64f; val h = 30f
     val tl = center - Offset(w / 2, h / 2)
-    val pulse = 0.5f + 0.5f * sin(time * 8f)
-    glowRoundRect(
-        type.color, tl, Size(w, h), h / 2, glow = 10f + 6f * pulse, intensity = 0.35f,
-        fill = Brush.verticalGradient(listOf(Color.White, type.color, lerp(type.color, Neon.Bg0, 0.5f)), tl.y, tl.y + h),
-    )
+    val on = (time * 8f).toInt() % 2 == 0
+    drawPath(com.giochiclassici.arcade.ui.pixelRectPath(tl.x + 3f, tl.y + 4f, w, h, 5f), Color.Black, alpha = 0.4f)
+    drawPath(com.giochiclassici.arcade.ui.pixelRectPath(tl.x, tl.y, w, h, 5f), lerp(type.color, Color.Black, 0.45f))
+    drawPath(com.giochiclassici.arcade.ui.pixelRectPath(tl.x, tl.y, w, h - 4f, 5f), if (on) lerp(type.color, Color.White, 0.25f) else type.color)
+    drawRect(Color.White, tl + Offset(10f, 5f), Size(w - 20f, 3f), alpha = 0.6f)
 }

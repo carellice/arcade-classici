@@ -14,58 +14,97 @@ import com.giochiclassici.arcade.ui.Neon
 import com.giochiclassici.arcade.ui.glowCircle
 import com.giochiclassici.arcade.ui.glowRoundRect
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.sqrt
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** Linea "rasterizzata": una catena di quadratini allineati alla griglia, come su un vecchio monitor. */
+private fun DrawScope.pixLine(a: Offset, b: Offset, color: Color, px: Float, alpha: Float = 1f) {
+    val len = (b - a).getDistance()
+    val n = (len / (px * 0.5f)).toInt().coerceAtLeast(1)
+    var lastX = Float.NaN; var lastY = Float.NaN
+    for (i in 0..n) {
+        val p = a + (b - a) * (i / n.toFloat())
+        val x = floor(p.x / px) * px; val y = floor(p.y / px) * px
+        if (x == lastX && y == lastY) continue
+        lastX = x; lastY = y
+        drawRect(color, Offset(x - px / 2, y - px / 2), Size(px, px), alpha)
+    }
+}
+
+/** Disco a pixel: righe di quadratini dentro il cerchio. */
+private fun DrawScope.pixDisc(c: Offset, r: Float, px: Float, color: Color, alpha: Float = 1f) {
+    val n = ceil(r / px).toInt()
+    for (j in -n until n) {
+        val y = (j + 0.5f) * px
+        val half = sqrt(max(0f, r * r - y * y))
+        val cols = floor(half / px).toInt()
+        if (cols > 0) drawRect(color, Offset(floor(c.x / px) * px - cols * px, floor(c.y / px) * px + j * px), Size(cols * 2 * px, px), alpha)
+    }
+}
+
 private fun DrawScope.neonLine(a: Offset, b: Offset, color: Color, width: Float = 6f) {
-    drawLine(color.copy(alpha = 0.18f), a, b, width * 4f, StrokeCap.Round)
-    drawLine(color, a, b, width, StrokeCap.Round)
-    drawLine(Color.White.copy(alpha = 0.5f), a, b, width * 0.3f, StrokeCap.Round)
+    val px = max(width * 1.3f, 2f)
+    pixLine(a + Offset(px * 0.6f, px * 0.8f), b + Offset(px * 0.6f, px * 0.8f), Color.Black, px, 0.5f)
+    pixLine(a, b, color, px)
 }
 
 private fun DrawScope.neonSeg(s: Seg, color: Color, width: Float = 6f) =
     neonLine(Offset(s.ax, s.ay), Offset(s.bx, s.by), color, width)
 
-/** Flipper a goccia: largo al perno, sottile in punta. */
+/** Aletta a pixel: dischi che si assottigliano dal perno alla punta. */
 fun DrawScope.drawFlipperBat(pivot: Offset, tip: Offset, r: Float, color: Color) {
-    val dx = tip.x - pivot.x; val dy = tip.y - pivot.y
-    val len = kotlin.math.sqrt(dx * dx + dy * dy)
-    val nx = -dy / len; val ny = dx / len
-    val r0 = r * 1.15f; val r1 = r * 0.75f
-    val p = Path().apply {
-        moveTo(pivot.x + nx * r0, pivot.y + ny * r0)
-        lineTo(tip.x + nx * r1, tip.y + ny * r1)
-        lineTo(tip.x - nx * r1, tip.y - ny * r1)
-        lineTo(pivot.x - nx * r0, pivot.y - ny * r0)
-        close()
+    val px = max(r * 0.4f, 1.5f)
+    val n = 10
+    for (k in 0..n) {
+        val t = k / n.toFloat()
+        val c = pivot + (tip - pivot) * t
+        pixDisc(c + Offset(px, px * 1.5f), r * (1.15f - 0.4f * t), px, Color.Black, 0.45f)
     }
-    drawPath(p, Color.Black.copy(alpha = 0.45f), style = Stroke(r * 0.6f))
-    drawLine(color.copy(alpha = 0.22f), pivot, tip, r * 3.4f, StrokeCap.Round)
-    drawPath(p, Brush.linearGradient(listOf(Color.White, color, lerp(color, Neon.Bg0, 0.4f)), pivot, tip))
-    drawCircle(color, r1, tip)
-    drawCircle(lerp(color, Color.White, 0.3f), r0, pivot)
-    drawCircle(Neon.Bg0, r0 * 0.4f, pivot)
+    for (k in 0..n) {
+        val t = k / n.toFloat()
+        val c = pivot + (tip - pivot) * t
+        pixDisc(c, r * (1.15f - 0.4f * t), px, lerp(color, Color.Black, 0.3f))
+    }
+    for (k in 0..n) {
+        val t = k / n.toFloat()
+        val c = pivot + (tip - pivot) * t
+        pixDisc(c - Offset(0f, px), r * (0.8f - 0.35f * t), px, color)
+    }
+    pixDisc(pivot, r * 0.45f, px, Neon.Bezel)
 }
 
 fun DrawScope.drawPinball(c: Offset, r: Float, trail: List<Pair<Float, Float>> = emptyList()) {
+    val px = max(r / 4f, 1.5f)
     trail.forEachIndexed { i, (x, y) ->
         val a = 1f - i / (trail.size + 1f)
-        drawCircle(Neon.Cyan, r * (0.35f + 0.6f * a), Offset(x, y), alpha = a * 0.22f)
+        val h = r * (0.3f + 0.5f * a)
+        drawRect(Neon.Cyan, Offset(x - h, y - h), Size(h * 2, h * 2), alpha = a * 0.25f)
     }
-    glowCircle(Neon.Cyan, c, r, r * 1.2f, 0.4f)
-    drawCircle(
-        Brush.radialGradient(listOf(Color.White, Color(0xFFB9C3D6), Color(0xFF4A5068)), c - Offset(r * 0.35f, r * 0.4f), r * 1.4f),
-        r, c,
-    )
+    pixDisc(c + Offset(px, px * 1.5f), r, px, Color.Black, 0.4f)
+    pixDisc(c, r, px, Color(0xFF6A7088))
+    pixDisc(c - Offset(px * 0.5f, px * 0.5f), r * 0.8f, px, Color(0xFFC9D0E0))
+    drawRect(Color.White, Offset(floor((c.x - r * 0.45f) / px) * px, floor((c.y - r * 0.45f) / px) * px), Size(px, px))
 }
 
+/** Bumper a pixel: anello scuro, cappello colorato, centro chiaro; quando viene colpito si accende. */
 fun DrawScope.drawBumper(c: Offset, r: Float, color: Color, flash: Float) {
-    drawCircle(Color.Black.copy(alpha = 0.45f), r * 1.05f, c + Offset(0f, r * 0.18f))
-    glowCircle(color, c, r, r * (0.7f + flash * 0.8f), 0.35f + flash * 0.4f)
-    drawCircle(lerp(color, Neon.Bg0, 0.45f), r * 0.78f, c)
-    drawCircle(lerp(color, Color.White, 0.25f + flash * 0.6f), r * 0.52f, c)
-    drawCircle(Color.White, r * 0.78f, c, alpha = 0.6f, style = Stroke(r * 0.08f))
-    if (flash > 0f) drawCircle(Color.White, r * (1f + (1f - flash) * 0.7f), c, alpha = flash * 0.6f, style = Stroke(5f))
+    val px = max(r / 7f, 1.5f)
+    pixDisc(c + Offset(0f, r * 0.18f), r * 1.05f, px, Color.Black, 0.45f)
+    pixDisc(c, r, px, lerp(color, Color.White, flash * 0.6f))
+    pixDisc(c, r * 0.78f, px, lerp(color, Neon.Bg0, 0.45f))
+    pixDisc(c, r * 0.52f, px, lerp(color, Color.White, 0.25f + flash * 0.6f))
+    if (flash > 0f) {
+        // Anello di quadratini che si allarga
+        val rr = r * (1f + (1f - flash) * 0.7f)
+        for (k in 0 until 16) {
+            val ang = k * Math.PI.toFloat() / 8f
+            drawRect(Color.White, c + Offset(cos(ang) * rr - px / 2, sin(ang) * rr - px / 2), Size(px, px), alpha = flash * 0.8f)
+        }
+    }
 }
 
 fun DrawScope.drawFlipperTable(g: FlipperGame) {
@@ -73,20 +112,21 @@ fun DrawScope.drawFlipperTable(g: FlipperGame) {
     // Ogni livello ha il suo colore di pareti e griglia.
     val tint = listOf(Neon.Red, Neon.Purple, Neon.Green)[(g.level - 1) % 3]
     // Piano del tavolo
-    drawRect(Brush.verticalGradient(listOf(Neon.Bg1, Neon.Panel, Neon.Bg0)), Offset.Zero, Size(w, h))
-    for (y in 1..16) drawLine(tint.copy(alpha = 0.04f), Offset(40f, y * 100f), Offset(885f, y * 100f), 2f)
-    for (x in 1..8) drawLine(tint.copy(alpha = 0.04f), Offset(x * 100f + 40f, 300f), Offset(x * 100f + 40f, h), 2f)
+    drawRect(Color(0xFF0B0A12), Offset.Zero, Size(w, h))
+    // Puntini di griglia
+    for (y in 1..16) for (x in 0..8) drawRect(tint, Offset(x * 100f + 40f - 3f, y * 100f - 3f), Size(6f, 6f), alpha = 0.12f)
     // Freccia guida dello scivolo, al centro
     for (k in 0..2) {
         val y = 1060f + k * 38f
         val a = if (((g.clock * 3).toInt() % 3) == k) 0.9f else 0.25f
-        drawPath(Path().apply { moveTo(422f, y); lineTo(462f, y - 26f); lineTo(502f, y) }, Neon.Yellow, alpha = a, style = Stroke(6f, cap = StrokeCap.Round))
+        pixLine(Offset(422f, y), Offset(462f, y - 26f), Neon.Yellow, 8f, a)
+        pixLine(Offset(462f, y - 26f), Offset(502f, y), Neon.Yellow, 8f, a)
     }
     // Moltiplicatore stampato sul tavolo
     for (m in 1..5) {
         val c = Offset(262f + (m - 1) * 50f, 1000f)
         val on = m <= g.multiplier
-        drawCircle(if (on) Neon.Yellow else Neon.TextDim, 15f, c, alpha = if (on) 0.95f else 0.2f)
+        pixDisc(c, 15f, 5f, if (on) Neon.Yellow else Neon.TextDim, if (on) 0.95f else 0.2f)
     }
 
     for (s in g.walls) neonSeg(s, tint)
@@ -96,19 +136,22 @@ fun DrawScope.drawFlipperTable(g: FlipperGame) {
     // Rollover in alto
     for (r in g.rollovers) {
         val c = Offset(r.x, r.y)
-        drawLine(Neon.TextDim.copy(alpha = 0.35f), c - Offset(0f, 46f), c + Offset(0f, 46f), 3f)
-        if (r.lit) glowCircle(Neon.Yellow, c, 13f, 22f, 0.6f) else drawCircle(Neon.TextDim, 13f, c, alpha = 0.35f, style = Stroke(3f))
+        pixLine(c - Offset(0f, 46f), c + Offset(0f, 46f), Neon.TextDim, 4f, 0.35f)
+        if (r.lit) pixDisc(c, 14f, 4f, Neon.Yellow) else pixDisc(c, 14f, 4f, Neon.TextDim, 0.35f)
     }
 
     // Bersagli abbattibili
     for (t in g.targets) {
         val s = t.seg
         if (t.down) {
-            drawLine(Neon.Green.copy(alpha = 0.25f), Offset(s.ax, s.ay), Offset(s.bx, s.by), 4f, StrokeCap.Round)
+            pixLine(Offset(s.ax, s.ay), Offset(s.bx, s.by), Neon.Green, 5f, 0.25f)
         } else {
             val tl = Offset(s.ax, s.ay - 12f)
-            glowRoundRect(Neon.Green, tl, Size(s.bx - s.ax, 24f), 8f, glow = 8f + t.flash * 10f,
-                fill = Brush.verticalGradient(listOf(Color.White, Neon.Green, lerp(Neon.Green, Neon.Bg0, 0.4f)), tl.y, tl.y + 24f))
+            val sz = Size(s.bx - s.ax, 24f)
+            drawRect(Color.Black, tl + Offset(4f, 6f), sz, alpha = 0.45f)
+            drawRect(lerp(Neon.Green, Color.Black, 0.45f), tl, sz)
+            drawRect(lerp(Neon.Green, Color.White, t.flash * 0.7f), tl, Size(sz.width - 4f, sz.height - 6f))
+            drawRect(Color.White, tl + Offset(4f, 4f), Size(sz.width - 12f, 4f), alpha = 0.6f)
         }
     }
 
@@ -123,8 +166,8 @@ fun DrawScope.drawFlipperTable(g: FlipperGame) {
     }
 
     for (p in g.posts) {
-        glowCircle(Neon.Purple, Offset(p.x, p.y), p.r, p.r * (0.8f + p.flash), 0.4f + p.flash * 0.4f)
-        drawCircle(Color.White, p.r * 0.45f, Offset(p.x, p.y), alpha = 0.5f + p.flash * 0.5f)
+        pixDisc(Offset(p.x, p.y), p.r, max(p.r / 4f, 2f), lerp(Neon.Purple, Color.White, p.flash * 0.6f))
+        pixDisc(Offset(p.x, p.y), p.r * 0.45f, max(p.r / 4f, 2f), Color.White, 0.5f + p.flash * 0.5f)
     }
     val colors = listOf(Neon.Pink, Neon.Cyan, Neon.Orange)
     g.bumpers.forEachIndexed { i, b -> drawBumper(Offset(b.x, b.y), b.r, colors[i % colors.size], b.flash) }
@@ -133,8 +176,8 @@ fun DrawScope.drawFlipperTable(g: FlipperGame) {
     val top = FlipperGame.PLUNGER_Y + g.charge * 50f
     drawRect(Neon.TextDim.copy(alpha = 0.5f), Offset(905f, top + 8f), Size(34f, h - top))
     var y = top + 14f
-    while (y < h) { drawLine(Neon.Orange, Offset(900f, y), Offset(944f, y + 8f), 4f); y += 22f - g.charge * 8f }
-    drawRoundRect(Neon.Orange, Offset(893f, top - 2f), Size(58f, 14f), CornerRadius(6f))
+    while (y < h) { drawRect(Neon.Orange, Offset(900f, y), Size(44f, 6f)); y += 22f - g.charge * 8f }
+    drawRect(Neon.Orange, Offset(893f, top - 2f), Size(58f, 14f))
 
     for (f in g.flippers) drawFlipperBat(Offset(f.px, f.py), Offset(f.tipX, f.tipY), Flipper.RADIUS, Neon.Cyan)
 

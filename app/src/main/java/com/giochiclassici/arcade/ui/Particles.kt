@@ -1,7 +1,7 @@
 package com.giochiclassici.arcade.ui
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlin.math.PI
@@ -62,13 +62,15 @@ class ParticleSystem(private val max: Int = 700) {
 
     fun draw(scope: DrawScope, scale: Float = 1f, origin: Offset = Offset.Zero) {
         for (p in list) {
+            // Particelle a pixel quadrati, che si rimpiccioliscono a scatti come nei vecchi giochi.
             val a = (p.life / p.maxLife).coerceIn(0f, 1f)
-            scope.drawCircle(
+            val stepped = ((a * 4f).toInt() + 1) / 4f
+            val half = p.size * scale * (0.4f + 0.6f * stepped)
+            scope.drawRect(
                 p.color,
-                p.size * scale * (0.35f + 0.65f * a),
-                Offset(origin.x + p.x * scale, origin.y + p.y * scale),
-                alpha = a,
-                blendMode = BlendMode.Plus,
+                Offset(origin.x + p.x * scale - half, origin.y + p.y * scale - half),
+                Size(half * 2f, half * 2f),
+                alpha = stepped,
             )
         }
     }

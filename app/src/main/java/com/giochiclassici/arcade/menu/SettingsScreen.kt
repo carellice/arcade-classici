@@ -58,6 +58,16 @@ import com.giochiclassici.arcade.ui.IconBtn
 import com.giochiclassici.arcade.ui.Neon
 import com.giochiclassici.arcade.ui.NeonButton
 import com.giochiclassici.arcade.ui.NeonIcons.back
+import com.giochiclassici.arcade.ui.NeonIcons.crt
+import com.giochiclassici.arcade.ui.PixelText
+import com.giochiclassici.arcade.ui.drawPixelText
+import com.giochiclassici.arcade.ui.pixelRectPath
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontFamily
 import com.giochiclassici.arcade.ui.NeonIcons.music
 import com.giochiclassici.arcade.ui.NeonIcons.sound
 import com.giochiclassici.arcade.ui.NeonIcons.vibrate
@@ -81,40 +91,53 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconBtn(accent, onClick = onBack) { back(it) }
-                NeonText(
-                    "IMPOSTAZIONI", accent, 22.sp,
-                    Modifier.weight(1f), textAlign = TextAlign.Center, letterSpacing = 3.sp,
-                )
+                IconBtn(accent, description = "Indietro", onClick = onBack) { back(it) }
+                PixelText("OPZIONI", accent, 24.sp, Modifier.weight(1f), textAlign = TextAlign.Center, bloom = true)
                 Spacer(Modifier.width(46.dp))
             }
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp, vertical = 10.dp)
                     .widthIn(max = 520.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Section("Audio e vibrazione", Neon.Pink) {
+                Section(0, "Audio e vibrazione", Neon.Pink) {
                     ToggleRow("Musica", prefs.music, Neon.Pink, { music(it, prefs.music) }) { prefs.toggleMusic() }
                     ToggleRow("Effetti sonori", prefs.sfx, Neon.Pink, { sound(it, prefs.sfx) }) { prefs.toggleSfx() }
                     ToggleRow("Vibrazione", prefs.haptics, Neon.Pink, { vibrate(it, prefs.haptics) }) { prefs.toggleHaptics() }
                 }
-                Section("Aggiornamenti", Neon.Green) { UpdatesSection() }
-                Section("Informazioni", Neon.Purple) { InfoSection() }
+                Section(1, "Schermo", Neon.Cyan) {
+                    ToggleRow("Effetto CRT", prefs.crt, Neon.Cyan, { crt(it, prefs.crt) }) { prefs.toggleCrt() }
+                    StatusText("Le righe di scansione dei vecchi monitor sopra a tutto il gioco.", Neon.TextDim)
+                }
+                Section(2, "Aggiornamenti", Neon.Green) { UpdatesSection() }
+                Section(3, "Informazioni", Neon.Purple) { InfoSection() }
                 Spacer(Modifier.height(10.dp))
             }
         }
     }
 }
 
+/** Sezione: un pannello con l'etichetta su una targhetta colorata; entra a cascata. */
 @Composable
-private fun Section(title: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
-    Raised(Surface3D.panel(color), Modifier.fillMaxWidth(), corner = 22.dp, depth = 8.dp, glow = 6.dp) {
+private fun Section(index: Int, title: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(120L + index * 90L)
+        enter.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+    }
+    Raised(
+        Surface3D.panel(color),
+        Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 30.dp.toPx() },
+        corner = 18.dp, depth = 8.dp,
+    ) {
         Column(
-            Modifier.fillMaxWidth().padding(18.dp).animateContentSize(),
+            Modifier.fillMaxWidth().padding(16.dp).animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title.uppercase(), color = color, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Box(Modifier.background(color).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                PixelText(title.uppercase(), Neon.Bezel, 11.sp, shadow = Color.White.copy(alpha = 0.35f))
+            }
             content()
         }
     }
@@ -123,7 +146,7 @@ private fun Section(title: String, color: Color, content: @Composable ColumnScop
 @Composable
 private fun ToggleRow(label: String, on: Boolean, color: Color, icon: DrawScope.(Color) -> Unit, onToggle: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(52.dp).recessed(16.dp)
+        Modifier.fillMaxWidth().height(54.dp).recessed(14.dp)
             .clickable(remember { MutableInteractionSource() }, null) {
                 Audio.play(Sfx.Click); Haptics.tick(); onToggle()
             }
@@ -132,34 +155,29 @@ private fun ToggleRow(label: String, on: Boolean, color: Color, icon: DrawScope.
     ) {
         Canvas(Modifier.size(22.dp)) { icon(if (on) color else Neon.TextDim) }
         Spacer(Modifier.width(14.dp))
-        Text(label, color = Neon.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        Switch3D(on, color)
+        PixelText(label.uppercase(), if (on) Neon.Text else Neon.TextDim, 12.sp, Modifier.weight(1f))
+        PixelSwitch(on, color)
     }
 }
 
-/** Interruttore 3D: binario incavato con pomello in rilievo che scorre. */
+/** Interruttore a pixel: un blocco che scorre in un binario con scritto ON/OFF. */
 @Composable
-private fun Switch3D(on: Boolean, color: Color) {
-    val t by animateFloatAsState(if (on) 1f else 0f, spring(stiffness = 600f, dampingRatio = 0.7f), label = "switch")
-    Canvas(Modifier.size(58.dp, 32.dp)) {
-        val h = size.height
-        val r = CornerRadius(h / 2)
-        drawRoundRect(Color(0xFF08061A), cornerRadius = r)
-        drawRoundRect(lerp(Color(0xFF08061A), color, 0.55f * t), cornerRadius = r, alpha = 0.9f)
-        drawRoundRect(
-            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), 0f, h * 0.5f),
-            cornerRadius = r,
-        )
-        drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = r, style = Stroke(1.dp.toPx()))
-        val kr = h * 0.42f
-        val cx = h / 2 + (size.width - h) * t
-        val c = Offset(cx, h / 2)
-        drawCircle(Color.Black.copy(alpha = 0.4f), kr, c + Offset(0f, 2.dp.toPx()))
-        drawCircle(lerp(Color(0xFF6D66A8), color, t).let { lerp(it, Color.Black, 0.35f) }, kr, c + Offset(0f, 1.dp.toPx()))
-        drawCircle(
-            Brush.verticalGradient(listOf(Color.White, lerp(Color(0xFFB9B4E6), color, t)), c.y - kr, c.y + kr),
-            kr * 0.92f, c,
-        )
+private fun PixelSwitch(on: Boolean, color: Color) {
+    val t by animateFloatAsState(if (on) 1f else 0f, spring(stiffness = 700f, dampingRatio = 0.6f), label = "switch")
+    Canvas(Modifier.size(64.dp, 30.dp)) {
+        val st = 2.dp.toPx()
+        val track = pixelRectPath(0f, 0f, size.width, size.height, st)
+        drawPath(track, lerp(Color(0xFF07060B), color, 0.35f * t))
+        drawPath(track, Neon.Bezel, style = Stroke(2.dp.toPx()))
+        val u = 1.5.dp.toPx()
+        drawPixelText("ON", Offset(size.width * 0.3f, size.height / 2f + u), u, color, null, alpha = t)
+        drawPixelText("OFF", Offset(size.width * 0.68f, size.height / 2f + u), u, Neon.TextDim, null, alpha = 1f - t)
+        val kw = size.width * 0.42f
+        val kx = 3.dp.toPx() + (size.width - kw - 6.dp.toPx()) * t
+        val knob = pixelRectPath(kx, 3.dp.toPx(), kw, size.height - 6.dp.toPx(), st)
+        drawPath(knob, lerp(Color(0xFF6A6578), color, t))
+        drawRect(Color.White.copy(alpha = 0.55f), Offset(kx + st * 2, 3.dp.toPx() + st), Size(kw - st * 4, 2.dp.toPx()))
+        drawPath(knob, Neon.Bezel, style = Stroke(2.dp.toPx()))
     }
 }
 
@@ -174,15 +192,16 @@ private fun UpdatesSection() {
 
     Row(Modifier.fillMaxWidth().recessed(16.dp).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Versione installata", color = Neon.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            NeonText(Updater.currentVersion, Neon.Text, 20.sp, glow = 10f, letterSpacing = 1.sp)
+            PixelText("VERSIONE INSTALLATA", Neon.TextDim, 9.sp, shadow = null)
+            Spacer(Modifier.height(6.dp))
+            PixelText(Updater.currentVersion, Neon.Text, 20.sp)
         }
         val badge = when (state) {
             is UpdateState.UpToDate -> "AGGIORNATA" to Neon.Green
             is UpdateState.Available, is UpdateState.Downloading, is UpdateState.ReadyToInstall -> "NUOVA: ${Updater.availableVersion}" to Neon.Yellow
             else -> null
         }
-        if (badge != null) Text(badge.first, color = badge.second, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        if (badge != null) PixelText(badge.first, badge.second, 10.sp)
     }
 
     when (state) {
@@ -227,34 +246,33 @@ private fun UpdatesSection() {
 
 @Composable
 private fun StatusText(text: String, color: Color = Neon.Text) =
-    Text(text, color = color, fontSize = 14.sp, lineHeight = 20.sp)
+    Text(text, color = color, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace)
 
 @Composable
 private fun ReleaseNotes(version: String, notes: String) {
     Column(Modifier.fillMaxWidth().recessed(16.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        NeonText("Novità della $version", Neon.Yellow, 15.sp, glow = 10f, letterSpacing = 0.5.sp)
+        PixelText("NOVITÀ DELLA $version", Neon.Yellow, 12.sp)
         Text(
             notes.ifBlank { "Miglioramenti e correzioni." }.lines().take(12).joinToString("\n"),
-            color = Neon.Text, fontSize = 13.sp, lineHeight = 19.sp,
+            color = Neon.Text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace,
         )
     }
 }
 
+/** Barra di caricamento a blocchi, come nei vecchi giochi su cassetta. */
 @Composable
 private fun ProgressBar3D(progress: Float, color: Color) {
-    Canvas(Modifier.fillMaxWidth().height(22.dp)) {
-        val r = CornerRadius(size.height / 2)
-        drawRoundRect(Color(0xFF08061A), cornerRadius = r)
-        drawRoundRect(
-            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), 0f, size.height * 0.5f),
-            cornerRadius = r,
-        )
-        val w = (size.width * progress).coerceAtLeast(size.height)
-        drawRoundRect(lerp(color, Color.Black, 0.5f), Offset(0f, 2.dp.toPx()), Size(w, size.height - 2.dp.toPx()), r)
-        drawRoundRect(
-            Brush.verticalGradient(listOf(lerp(color, Color.White, 0.5f), color), 0f, size.height),
-            Offset.Zero, Size(w, size.height - 3.dp.toPx()), r,
-        )
+    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+        val st = 2.dp.toPx()
+        val track = pixelRectPath(0f, 0f, size.width, size.height, st)
+        drawPath(track, Color(0xFF07060B))
+        val pad = 4.dp.toPx()
+        val bw = 8.dp.toPx()
+        val gap = 3.dp.toPx()
+        val n = ((size.width - pad * 2 + gap) / (bw + gap)).toInt()
+        val lit = (n * progress).toInt()
+        for (i in 0 until lit) drawRect(color, Offset(pad + i * (bw + gap), pad), Size(bw, size.height - pad * 2))
+        drawPath(track, Neon.Bezel, style = Stroke(2.dp.toPx()))
     }
 }
 
@@ -263,7 +281,7 @@ private fun InfoSection() {
     val context = LocalContext.current
     Text(
         "Arcadio è open source (licenza MIT). Codice, segnalazioni e nuove versioni sono su GitHub.",
-        color = Neon.Text, fontSize = 14.sp, lineHeight = 20.sp,
+        color = Neon.Text, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace,
     )
     NeonButton("Apri su GitHub", Neon.Purple, Modifier.fillMaxWidth()) {
         try {

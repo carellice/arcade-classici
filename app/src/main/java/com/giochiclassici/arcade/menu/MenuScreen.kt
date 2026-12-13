@@ -1,5 +1,37 @@
 package com.giochiclassici.arcade.menu
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import com.giochiclassici.arcade.audio.Audio
+import com.giochiclassici.arcade.audio.Sfx
+import com.giochiclassici.arcade.ui.ArcadeBackground
+import com.giochiclassici.arcade.ui.BlinkPixelText
+import com.giochiclassici.arcade.ui.GameBackground
+import com.giochiclassici.arcade.ui.PixelText
+import com.giochiclassici.arcade.ui.drawPixelArt
+import com.giochiclassici.arcade.ui.drawPixelText
+import com.giochiclassici.arcade.ui.pixelRectPath
+import com.giochiclassici.arcade.ui.NeonIcons.back
+import com.giochiclassici.arcade.ui.NeonIcons.play
+import com.giochiclassici.arcade.ui.NeonIcons.trophy
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -82,15 +114,12 @@ import com.giochiclassici.arcade.games.flipper.drawFlipperPreview
 import com.giochiclassici.arcade.ui.IconBtn
 import com.giochiclassici.arcade.ui.Raised
 import com.giochiclassici.arcade.ui.Surface3D
-import com.giochiclassici.arcade.ui.drawRaised
 import com.giochiclassici.arcade.ui.recessed
 import com.giochiclassici.arcade.ui.Neon
 import com.giochiclassici.arcade.ui.NeonIcons.gear
 import com.giochiclassici.arcade.ui.NeonIcons.music
 import com.giochiclassici.arcade.ui.NeonIcons.sound
 import com.giochiclassici.arcade.ui.NeonIcons.vibrate
-import com.giochiclassici.arcade.ui.NeonText
-import com.giochiclassici.arcade.ui.SynthwaveBackground
 import com.giochiclassici.arcade.ui.formatTime
 import com.giochiclassici.arcade.update.Updater
 import com.giochiclassici.arcade.ui.pressable
@@ -98,110 +127,126 @@ import com.giochiclassici.arcade.ui.rememberTime
 import kotlin.math.abs
 import kotlin.math.sin
 
-enum class GameId(val title: String, val tagline: String, val color: Color) {
-    SNAKE("SNAKE", "Scorri, mangia, cresci", Neon.Green),
-    MINES("CAMPO MINATO", "Logica esplosiva", Neon.Cyan),
-    BREAKOUT("BREAKOUT", "Distruggi ogni mattone", Neon.Pink),
-    INVADERS("INVASORI", "Difendi la Terra dagli alieni", Neon.Purple),
-    BLOCKS("BLOCCHI", "Incastra i pezzi, cancella le righe", Neon.Orange),
-    PONG("PONG", "Il duello originale · 1v1 o 1vCPU", Neon.Teal),
-    SUDOKU("SUDOKU", "Nove numeri, una sola soluzione", Neon.Yellow),
-    TRIS("TRIS", "Tre in fila · 1v1 o 1vCPU", Neon.Purple),
-    FLIPPER("FLIPPER", "Livelli, multiball e palline extra", Neon.Red),
+enum class GameId(val title: String, val tagline: String, val color: Color, val about: String) {
+    SNAKE("SNAKE", "Scorri, mangia, cresci", Neon.Green,
+        "Guida il serpente con uno swipe: ogni frutto lo allunga e fa salire i punti. Ogni tanto compare una stella bonus che vale di più, ma dura poco. Non mordere la tua coda!"),
+    MINES("CAMPO MINATO", "Logica esplosiva", Neon.Cyan,
+        "Scopri tutte le caselle senza far saltare una mina. Ogni numero dice quante mine toccano la casella: ragiona, pianta le bandierine e batti il tuo tempo."),
+    BREAKOUT("BREAKOUT", "Distruggi ogni mattone", Neon.Pink,
+        "Muovi la racchetta e fai rimbalzare la pallina contro il muro di mattoni. Sgombra lo schermo per passare al livello successivo."),
+    INVADERS("INVASORI", "Difendi la Terra dagli alieni", Neon.Purple,
+        "Le ondate aliene scendono verso di te. Spostati, spara e riparati dietro le difese: ogni ondata arriva più veloce della precedente."),
+    BLOCKS("BLOCCHI", "Incastra i pezzi, cancella le righe", Neon.Orange,
+        "I pezzi cadono uno dopo l'altro: ruotali e incastrali per completare righe intere. Più righe cancelli insieme, più punti fai."),
+    PONG("PONG", "Il duello originale · 1v1 o 1vCPU", Neon.Teal,
+        "Due racchette e una pallina. Sfida un amico sullo stesso telefono oppure la CPU, scegliendo tra tre difficoltà."),
+    SUDOKU("SUDOKU", "Nove numeri, una sola soluzione", Neon.Yellow,
+        "Riempi la griglia: ogni riga, colonna e riquadro contiene i numeri da 1 a 9 una sola volta. Tre difficoltà e un tempo da battere."),
+    TRIS("TRIS", "Tre in fila · 1v1 o 1vCPU", Neon.Purple,
+        "Metti tre simboli in fila per vincere. Gioca contro un amico o contro la CPU, scegliendo quanto deve essere furba."),
+    FLIPPER("FLIPPER", "Livelli, multiball e palline extra", Neon.Red,
+        "Carica la molla, lancia la pallina e tienila in gioco con le alette tra bumper, fionde e bersagli. Livelli, multiball e palline extra."),
+}
+
+/** Tutti i record salvati di un gioco, come coppie etichetta → valore. */
+fun gameRecords(g: GameId): List<Pair<String, String>> {
+    val prefs = Services.prefs
+    fun high(key: String) = prefs.best(key).takeIf { it > 0 }?.let { listOf("Record" to it.toString()) } ?: emptyList()
+    return when (g) {
+        GameId.PONG, GameId.TRIS -> emptyList()
+        GameId.SNAKE -> high("best_snake")
+        GameId.BREAKOUT -> high("best_breakout")
+        GameId.INVADERS -> high("best_invaders")
+        GameId.BLOCKS -> high("best_blocks")
+        GameId.FLIPPER -> high("best_flipper")
+        GameId.SUDOKU -> SudokuDiff.entries.mapNotNull { d -> prefs.best(d.bestKey).takeIf { it > 0 }?.let { d.label to formatTime(it) } }
+        GameId.MINES -> MineDiff.entries.mapNotNull { d -> prefs.best(d.bestKey).takeIf { it > 0 }?.let { d.label to formatTime(it) } }
+    }
+}
+
+/** Una riga sola da mettere sul cabinato. */
+private fun recordLine(g: GameId): String = when (g) {
+    GameId.PONG, GameId.TRIS -> "1V1 LOCALE · CPU"
+    else -> gameRecords(g).lastOrNull()?.let { (l, v) -> if (l == "Record") "RECORD $v" else "RECORD ${l.uppercase()} $v" } ?: "NUOVO!"
 }
 
 @Composable
-fun MenuScreen(onPlay: (GameId) -> Unit, onSettings: () -> Unit) {
+fun MenuScreen(initial: String?, onSelect: (GameId) -> Unit, onOpen: (GameId) -> Unit, onSettings: () -> Unit) {
     val prefs = Services.prefs
-    val time by rememberTime()
     // Ordine salvato; i giochi nuovi (o mai spostati) finiscono in fondo.
     val order = remember {
         val saved = prefs.order("game_order").mapNotNull { n -> GameId.entries.firstOrNull { it.name == n } }
         (saved + GameId.entries.filter { it !in saved }).toMutableStateList()
     }
-    var dragged by remember { mutableStateOf<GameId?>(null) }
-    var dragY by remember { mutableFloatStateOf(0f) }
-    // Altezza scheda (106 + 8 di spessore) più lo spazio tra le schede.
-    val step = with(LocalDensity.current) { (106.dp + 8.dp + 14.dp).toPx() }
+    val pager = rememberPagerState(initialPage = order.indexOfFirst { it.name == initial }.coerceAtLeast(0)) { order.size }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.drop(1).collect { Haptics.tick() }
+    }
+    LaunchedEffect(pager.settledPage) { order.getOrNull(pager.settledPage)?.let(onSelect) }
+
     Box(Modifier.fillMaxSize()) {
-        SynthwaveBackground()
+        ArcadeBackground()
         Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 10.dp),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(22.dp))
-            Column(
-                Modifier.graphicsLayer { translationY = sin(time * 1.4f) * 6.dp.toPx() },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                NeonText("ARCADIO", Neon.Pink, 54.sp, letterSpacing = 6.sp, glow = 40f)
-                NeonText("SALA GIOCHI", Neon.Cyan, 20.sp, letterSpacing = 9.sp, glow = 24f)
-            }
-            Updater.availableVersion?.let { v -> UpdateBanner(v, onSettings) }
             Spacer(Modifier.height(10.dp))
-            Column(
-                Modifier.weight(1f).widthIn(max = 500.dp).verticalScroll(rememberScrollState())
-                    .padding(horizontal = 10.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                order.forEachIndexed { i, g -> key(g) {
-                    val record = when (g) {
-                        GameId.PONG -> "1v1 locale · 3 difficoltà CPU"
-                        GameId.TRIS -> "1v1 locale · 3 difficoltà CPU"
-                        GameId.SNAKE -> prefs.best("best_snake").takeIf { it > 0 }?.let { "Record: $it" }
-                        GameId.BREAKOUT -> prefs.best("best_breakout").takeIf { it > 0 }?.let { "Record: $it" }
-                        GameId.INVADERS -> prefs.best("best_invaders").takeIf { it > 0 }?.let { "Record: $it" }
-                        GameId.BLOCKS -> prefs.best("best_blocks").takeIf { it > 0 }?.let { "Record: $it" }
-                        GameId.FLIPPER -> prefs.best("best_flipper").takeIf { it > 0 }?.let { "Record: $it" }
-                        GameId.SUDOKU -> SudokuDiff.entries.reversed().firstNotNullOfOrNull { d ->
-                            prefs.best(d.bestKey).takeIf { it > 0 }?.let { "Record ${d.label}: ${formatTime(it)}" }
-                        }
-                        GameId.MINES -> MineDiff.entries.reversed().firstNotNullOfOrNull { d ->
-                            prefs.best(d.bestKey).takeIf { it > 0 }?.let { "Record ${d.label}: ${formatTime(it)}" }
-                        }
-                    } ?: "Nuovo!"
-                    val dragging = dragged == g
-                    // Tieni premuta una scheda e trascinala per cambiare l'ordine dei giochi.
-                    val reorder = Modifier.zIndex(if (dragging) 1f else 0f).graphicsLayer {
-                        if (dragging) { translationY = dragY; scaleX = 1.04f; scaleY = 1.04f }
-                    }.pointerInput(g) {
-                        val end = { dragged = null; dragY = 0f; prefs.saveOrder("game_order", order.map { it.name }) }
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { dragged = g; dragY = 0f; Haptics.bump() },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                dragY += amount.y
-                                val from = order.indexOf(g)
-                                val to = (from + (dragY / step).roundToInt()).coerceIn(0, order.lastIndex)
-                                if (to != from) {
-                                    order.add(to, order.removeAt(from))
-                                    dragY -= (to - from) * step
-                                    Haptics.tick()
-                                }
-                            },
-                            onDragEnd = end,
-                            onDragCancel = end,
-                        )
+            Marquee(Modifier.padding(horizontal = 18.dp).widthIn(max = 460.dp).fillMaxWidth())
+            Updater.availableVersion?.let { v -> UpdateBanner(v, onSettings) }
+            Spacer(Modifier.height(12.dp))
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val cardW = minOf(maxWidth * 0.76f, 380.dp)
+                HorizontalPager(
+                    pager,
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = (maxWidth - cardW) / 2),
+                    pageSpacing = 4.dp,
+                    key = { order[it] },
+                ) { page ->
+                    val g = order[page]
+                    Cabinet(
+                        g,
+                        recordLine(g),
+                        active = pager.settledPage == page,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            val o = (pager.currentPage - page) + pager.currentPageOffsetFraction
+                            val a = abs(o).coerceAtMost(1f)
+                            scaleX = 1f - 0.14f * a
+                            scaleY = 1f - 0.14f * a
+                            alpha = 1f - 0.5f * a
+                            rotationY = o.coerceIn(-1f, 1f) * 24f
+                            cameraDistance = 14f * density
+                        },
+                    ) {
+                        if (pager.currentPage == page) onOpen(g)
+                        else scope.launch { pager.animateScrollToPage(page) }
                     }
-                    GameCard(g, record, i, reorder) { onPlay(g) }
-                } }
+                }
             }
+            Spacer(Modifier.height(10.dp))
+            CartridgeStrip(order, pager.currentPage, onPick = { scope.launch { pager.animateScrollToPage(it) } }) { moved ->
+                prefs.saveOrder("game_order", order.map { it.name })
+                scope.launch { pager.scrollToPage(order.indexOf(moved)) }
+            }
+            Spacer(Modifier.height(6.dp))
+            PixelText("TIENI PREMUTA UNA CARTUCCIA PER RIORDINARE", Neon.TextDim.copy(alpha = 0.7f), 7.sp, shadow = null)
             Row(
-                Modifier.padding(top = 6.dp, bottom = 14.dp),
+                Modifier.padding(top = 10.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SettingToggle("Musica", prefs.music, { prefs.toggleMusic() }) { c -> music(c, prefs.music) }
                 SettingToggle("Effetti", prefs.sfx, { prefs.toggleSfx() }) { c -> sound(c, prefs.sfx) }
-                SettingToggle("Vibrazione", prefs.haptics, { prefs.toggleHaptics() }) { c -> vibrate(c, prefs.haptics) }
+                SettingToggle("Vibraz.", prefs.haptics, { prefs.toggleHaptics() }) { c -> vibrate(c, prefs.haptics) }
                 Box {
-                    SettingToggle("Impostazioni", true, onSettings) { c -> gear(c) }
+                    SettingToggle("Opzioni", true, onSettings) { c -> gear(c) }
                     if (Updater.availableVersion != null) {
                         Box(
-                            Modifier.align(Alignment.TopEnd).padding(end = 6.dp).size(14.dp)
+                            Modifier.align(Alignment.TopEnd).padding(end = 2.dp).size(12.dp)
                                 .drawBehind {
-                                    drawCircle(Neon.Bg0, size.minDimension / 2 + 2.dp.toPx())
-                                    drawCircle(Neon.Yellow, size.minDimension / 2)
+                                    drawRect(Neon.Bezel)
+                                    drawRect(Neon.Yellow, Offset(2.dp.toPx(), 2.dp.toPx()), Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()))
                                 },
                         )
                     }
@@ -211,13 +256,55 @@ fun MenuScreen(onPlay: (GameId) -> Unit, onSettings: () -> Unit) {
     }
 }
 
+/** L'insegna luminosa della sala: titolo a pixel e lampadine che si rincorrono sul bordo. */
+@Composable
+private fun Marquee(modifier: Modifier = Modifier) {
+    val time = rememberTime()
+    Box(
+        modifier.height(96.dp).drawBehind {
+            val st = 4.dp.toPx()
+            val body = pixelRectPath(0f, 0f, size.width, size.height, st)
+            drawPath(body, Brush.verticalGradient(listOf(Color(0xFF2B1238), Color(0xFF14091C))))
+            drawPath(body, Neon.Pink, style = Stroke(2.dp.toPx()))
+            // Lampadine sul perimetro: una ogni 14dp, ogni terza accesa, e il gruppo avanza.
+            val gap = 14.dp.toPx()
+            val inset = 9.dp.toPx()
+            val w = size.width - inset * 2
+            val h = size.height - inset * 2
+            val per = 2 * (w + h)
+            val n = (per / gap).toInt()
+            val shift = (time.value * 8f).toInt()
+            for (i in 0 until n) {
+                var d = i * per / n
+                val pos = when {
+                    d < w -> Offset(inset + d, inset)
+                    d < w + h -> { d -= w; Offset(inset + w, inset + d) }
+                    d < 2 * w + h -> { d -= w + h; Offset(inset + w - d, inset + h) }
+                    else -> { d -= 2 * w + h; Offset(inset, inset + h - d) }
+                }
+                val lit = (i + shift) % 3 == 0
+                val r = 2.2.dp.toPx()
+                if (lit) drawRect(Neon.Yellow.copy(alpha = 0.25f), pos - Offset(r * 2, r * 2), Size(r * 4, r * 4))
+                drawRect(if (lit) Neon.Cream else Color(0xFF5A3A20), pos - Offset(r, r), Size(r * 2, r * 2))
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val bob by remember { derivedStateOf { if ((time.value * 2f).toInt() % 2 == 0) 0f else 1f } }
+            PixelText("ARCADIO", Neon.Yellow, 40.sp, Modifier.graphicsLayer { translationY = bob * 2.dp.toPx() }, bloom = true, shadow = Color(0xFFB3261E))
+            Spacer(Modifier.height(4.dp))
+            PixelText("SALA GIOCHI", Neon.Cyan, 11.sp, shadow = null)
+        }
+    }
+}
+
 @Composable
 private fun UpdateBanner(version: String, onClick: () -> Unit) {
-    Raised(Surface3D.solid(Neon.Yellow), Modifier.padding(top = 10.dp), corner = 18.dp, depth = 4.dp, onClick = onClick) {
-        Text(
-            "★ NUOVA VERSIONE $version DISPONIBILE",
-            color = Neon.Bg0, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    Raised(Surface3D.solid(Neon.Yellow), Modifier.padding(top = 10.dp), corner = 14.dp, depth = 4.dp, onClick = onClick) {
+        PixelText(
+            "★ NUOVA VERSIONE $version ★", Neon.Bezel, 11.sp,
+            Modifier.padding(horizontal = 14.dp, vertical = 9.dp), shadow = Color.White.copy(alpha = 0.4f),
         )
     }
 }
@@ -225,77 +312,255 @@ private fun UpdateBanner(version: String, onClick: () -> Unit) {
 @Composable
 private fun SettingToggle(label: String, on: Boolean, onClick: () -> Unit, icon: DrawScope.(Color) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IconBtn(if (on) Neon.Cyan else Neon.TextDim, size = 50.dp, onClick = onClick, icon = icon)
-        Spacer(Modifier.height(4.dp))
-        Text(label.uppercase(), color = Neon.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        IconBtn(if (on) Neon.Cyan else Neon.TextDim, size = 48.dp, description = label, onClick = onClick, icon = icon)
+        Spacer(Modifier.height(5.dp))
+        PixelText(label.uppercase(), Neon.TextDim, 8.sp, shadow = null)
     }
 }
 
+/**
+ * Un cabinato da sala giochi: insegna col nome, monitor con l'anteprima animata
+ * e plancia con joystick e pulsanti. Toccarlo apre la scheda del gioco.
+ */
 @Composable
-private fun GameCard(game: GameId, record: String, index: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(120L + index * 110L)
-        enter.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-    }
-    Raised(
-        Surface3D.panel(game.color),
-        modifier
-            .graphicsLayer {
-                alpha = enter.value
-                translationX = (1f - enter.value) * 60.dp.toPx() * (if (index % 2 == 0) -1 else 1)
-            }
-            .fillMaxWidth(),
-        corner = 22.dp,
-        depth = 8.dp,
-        glow = 8.dp,
-        onClick = onClick,
-    ) {
-        Row(Modifier.fillMaxWidth().height(106.dp).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Cabinet(game: GameId, record: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Raised(Surface3D.panel(game.color), modifier, corner = 20.dp, depth = 10.dp, onClick = onClick) {
+        Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Insegna
             Box(
-                Modifier.size(86.dp).recessed(16.dp).padding(3.dp).clip(RoundedCornerShape(14.dp)),
+                Modifier.fillMaxWidth().height(58.dp).drawBehind {
+                    val p = pixelRectPath(0f, 0f, size.width, size.height, 3.dp.toPx())
+                    drawPath(p, Brush.verticalGradient(listOf(lerp(game.color, Color.White, 0.35f), game.color, lerp(game.color, Color.Black, 0.25f))))
+                    // Riflesso della luce dietro l'insegna
+                    drawRect(Color.White.copy(alpha = 0.22f), Offset(6.dp.toPx(), 4.dp.toPx()), Size(size.width - 12.dp.toPx(), 3.dp.toPx()))
+                    drawPath(p, Neon.Bezel, style = Stroke(2.dp.toPx()))
+                },
                 contentAlignment = Alignment.Center,
-            ) { GamePreview(game) }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                NeonText(game.title, game.color, 22.sp, glow = 18f, letterSpacing = 1.sp)
-                Text(game.tagline, color = Neon.Text, fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
-                Text(record.uppercase(), color = Neon.Yellow, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            ) {
+                PixelText(game.title, Neon.Bezel, 22.sp, Modifier.padding(horizontal = 10.dp), autoFit = true, shadow = Color.White.copy(alpha = 0.45f))
             }
-            PlayBadge(game.color)
+            Spacer(Modifier.height(10.dp))
+            // Monitor
+            BoxWithConstraints(
+                Modifier.fillMaxWidth().weight(1f).recessed(18.dp).padding(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Schermo quadrato, grande quanto ci sta (le anteprime sono disegnate per un quadrato).
+                Box(
+                    Modifier.size(minOf(maxWidth, maxHeight))
+                        .clip(RoundedCornerShape(10.dp)).background(Neon.Bg0),
+                ) {
+                    GamePreview(game)
+                    // Vetro curvo: riflesso in alto a sinistra
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawRect(
+                            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent), Offset.Zero, Offset(size.width * 0.5f, size.height * 0.5f)),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            // Plancia
+            Row(Modifier.fillMaxWidth().height(70.dp).recessed(14.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(40.dp)) { drawJoystick(game.color) }
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    PixelText(game.tagline, Neon.Text, 9.sp, textAlign = TextAlign.Center, shadow = null)
+                    Spacer(Modifier.height(6.dp))
+                    PixelText(record, Neon.Yellow, 9.sp, autoFit = true, shadow = null)
+                }
+                Canvas(Modifier.size(40.dp)) { drawButtons(game.color) }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (active) BlinkPixelText("TOCCA PER GIOCARE", Neon.Cream, 10.sp)
+            else PixelText("TOCCA PER GIOCARE", Neon.Cream, 10.sp, alpha = 0f)
         }
     }
 }
 
-/** Piccolo tasto "play" in rilievo (decorativo: il tocco è gestito dalla scheda). */
+private fun DrawScope.drawJoystick(color: Color) {
+    val px = size.minDimension / 10f
+    drawPixelArt(
+        listOf(
+            "...####...", "..######..", "..######..", "...####...", "....##....",
+            "....##....", "....##....", ".########.", "##########", ".########.",
+        ),
+        Offset.Zero, px, mapOf('#' to Color.Transparent),
+    )
+    // pomello
+    drawPixelArt(listOf(".####.", "######", "######", ".####."), Offset(px * 2, px * 0), px, mapOf('#' to color))
+    drawRect(Color.White.copy(alpha = 0.6f), Offset(px * 3, px * 1), Size(px, px))
+    drawRect(Neon.TextDim, Offset(px * 4.5f, px * 4), Size(px, px * 3))
+    drawPixelArt(listOf(".########.", "##########"), Offset(0f, px * 7), px, mapOf('#' to Neon.Plastic))
+}
+
+private fun DrawScope.drawButtons(color: Color) {
+    val px = size.minDimension / 10f
+    val btn = listOf(".##.", "####", "####", ".##.")
+    drawPixelArt(btn, Offset(px * 0.5f, px * 4.5f), px, mapOf('#' to color))
+    drawPixelArt(btn, Offset(px * 5.5f, px * 1.5f), px, mapOf('#' to Neon.Yellow))
+    drawRect(Color.White.copy(alpha = 0.6f), Offset(px * 1.5f, px * 5.5f), Size(px, px))
+    drawRect(Color.White.copy(alpha = 0.6f), Offset(px * 6.5f, px * 2.5f), Size(px, px))
+}
+
+/**
+ * Fila di cartucce, una per gioco: tocco = vai al gioco,
+ * tieni premuto e trascina = cambia l'ordine (salvato come prima).
+ */
 @Composable
-private fun PlayBadge(color: Color) {
-    Box(
-        Modifier.size(42.dp, 46.dp).drawBehind {
-            drawRaised(Surface3D.solid(color), 4.dp.toPx(), 0f, 21.dp.toPx())
-        }.padding(bottom = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(14.dp)) {
-            val p = androidx.compose.ui.graphics.Path().apply {
-                moveTo(size.width * 0.15f, 0f); lineTo(size.width, size.height / 2); lineTo(size.width * 0.15f, size.height); close()
+private fun CartridgeStrip(order: MutableList<GameId>, current: Int, onPick: (Int) -> Unit, onReordered: (GameId) -> Unit) {
+    var dragged by remember { mutableStateOf<GameId?>(null) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val itemW = 28.dp
+    val gap = 6.dp
+    val step = with(LocalDensity.current) { (itemW + gap).toPx() }
+    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+        order.forEachIndexed { i, g -> key(g) {
+            val dragging = dragged == g
+            val sel = i == current
+            val lift by animateFloatAsState(if (sel || dragging) 1f else 0f, spring(stiffness = 500f), label = "cart")
+            Box(
+                Modifier
+                    .zIndex(if (dragging) 1f else 0f)
+                    .size(itemW, 38.dp)
+                    .graphicsLayer {
+                        translationX = if (dragging) dragX else 0f
+                        translationY = -lift * 6.dp.toPx()
+                        scaleX = if (dragging) 1.15f else 1f
+                        scaleY = if (dragging) 1.15f else 1f
+                    }
+                    .pointerInput(g) {
+                        detectTapGestures(onTap = { Haptics.tick(); onPick(order.indexOf(g)) })
+                    }
+                    .pointerInput(g) {
+                        val end = { dragged = null; dragX = 0f; onReordered(g) }
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragged = g; dragX = 0f; Haptics.bump() },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                dragX += amount.x
+                                val from = order.indexOf(g)
+                                val to = (from + (dragX / step).roundToInt()).coerceIn(0, order.lastIndex)
+                                if (to != from) {
+                                    order.add(to, order.removeAt(from))
+                                    dragX -= (to - from) * step
+                                    Haptics.tick()
+                                }
+                            },
+                            onDragEnd = end,
+                            onDragCancel = end,
+                        )
+                    }
+                    .drawBehind {
+                        val st = 2.dp.toPx()
+                        val body = pixelRectPath(0f, 0f, size.width, size.height, st)
+                        drawPath(pixelRectPath(2.dp.toPx(), 3.dp.toPx(), size.width, size.height, st), Color.Black.copy(alpha = 0.5f))
+                        drawPath(body, if (sel) g.color else lerp(g.color, Neon.Plastic, 0.65f))
+                        // Etichetta della cartuccia
+                        drawRect(Neon.Bezel.copy(alpha = 0.35f), Offset(4.dp.toPx(), 5.dp.toPx()), Size(size.width - 8.dp.toPx(), 2.dp.toPx()))
+                        drawPath(body, if (sel) Neon.Cream else Neon.Bezel, style = Stroke(2.dp.toPx()))
+                        drawPixelText(
+                            g.title.take(1), Offset(size.width / 2f, size.height * 0.62f), 1.6.dp.toPx(),
+                            if (sel) Neon.Bezel else Neon.Text.copy(alpha = 0.8f), null,
+                        )
+                    },
+            )
+        } }
+    }
+}
+
+/** Scheda di un gioco: anteprima grande, descrizione, record e il pulsante per giocare. */
+@Composable
+fun GameDetailScreen(game: GameId, onPlay: () -> Unit, onBack: () -> Unit) {
+    BackHandler { onBack() }
+    val records = remember { gameRecords(game) }
+    Box(Modifier.fillMaxSize()) {
+        GameBackground(game.color)
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Row(
+                Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconBtn(game.color, description = "Indietro", onClick = onBack) { back(it) }
+                PixelText(game.title, game.color, 24.sp, Modifier.weight(1f).padding(horizontal = 8.dp), textAlign = TextAlign.Center, bloom = true, autoFit = true)
+                Spacer(Modifier.width(46.dp))
             }
-            drawPath(p, Neon.Bg0)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Stagger(0) {
+                    Box(
+                        Modifier.widthIn(max = 340.dp).fillMaxWidth().aspectRatio(1f).recessed(22.dp).padding(10.dp)
+                            .clip(RoundedCornerShape(12.dp)).background(Neon.Bg0),
+                    ) { GamePreview(game) }
+                }
+                Stagger(1) {
+                    PixelText(game.tagline.uppercase(), Neon.Cream, 12.sp, Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                }
+                Stagger(2) {
+                    Text(
+                        game.about, color = Neon.Text, fontSize = 15.sp, lineHeight = 22.sp,
+                        fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(max = 480.dp),
+                    )
+                }
+                Stagger(3) {
+                    Column(
+                        Modifier.widthIn(max = 480.dp).fillMaxWidth().recessed(16.dp).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Canvas(Modifier.size(18.dp)) { trophy(Neon.Yellow) }
+                            Spacer(Modifier.width(8.dp))
+                            PixelText("RECORD", Neon.Yellow, 13.sp)
+                        }
+                        when {
+                            game == GameId.PONG || game == GameId.TRIS ->
+                                PixelText("SFIDA UN AMICO O LA CPU: 3 DIFFICOLTÀ", Neon.TextDim, 10.sp)
+                            records.isEmpty() -> PixelText("NESSUN RECORD: SARAI IL PRIMO!", Neon.TextDim, 10.sp)
+                            else -> records.forEach { (l, v) ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    PixelText(l.uppercase(), Neon.Text, 11.sp, Modifier.weight(1f))
+                                    PixelText(v, game.color, 15.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+            Raised(
+                Surface3D.solid(game.color),
+                Modifier.padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 16.dp).widthIn(max = 480.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
+                corner = 20.dp, depth = 8.dp,
+                onClick = { Audio.play(Sfx.Start); onPlay() },
+                sound = false,
+            ) {
+                Row(Modifier.padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Canvas(Modifier.size(18.dp)) { play(Neon.Bezel) }
+                    Spacer(Modifier.width(10.dp))
+                    PixelText("GIOCA", Neon.Bezel, 22.sp, shadow = Color.White.copy(alpha = 0.4f))
+                }
+            }
         }
     }
+}
+
+/** Entrata a cascata: ogni blocco sale e compare un po' dopo il precedente. */
+@Composable
+private fun Stagger(index: Int, content: @Composable () -> Unit) {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(140L + index * 90L)
+        a.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+    }
+    Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 26.dp.toPx() }) { content() }
 }
 
 @Composable
 private fun GamePreview(game: GameId) {
     val time by rememberTime()
-    val density = LocalDensity.current
-    val m = rememberTextMeasurer()
-    val nums = remember {
-        (1..3).map {
-            m.measure(it.toString(), TextStyle(fontSize = with(density) { 12.dp.toSp() }, fontWeight = FontWeight.Black, color = NumberColors[it]))
-        }
-    }
     Canvas(Modifier.fillMaxSize().padding(8.dp)) {
         val t = time
         when (game) {
@@ -343,8 +608,7 @@ private fun GamePreview(game: GameId) {
                     if (k in 0 until shown) {
                         drawRevealedTile(tl, cell, 1f)
                         numbers[i]?.let { n ->
-                            val l = nums[n - 1]
-                            drawText(l, topLeft = tl + Offset((cell - l.size.width) / 2, (cell - l.size.height) / 2), shadow = Shadow(NumberColors[n], Offset.Zero, 8f))
+                            drawPixelText(n.toString(), tl + Offset(cell / 2, cell * 0.56f), cell * 0.085f, NumberColors[n], Color.Black.copy(alpha = 0.7f))
                         }
                     } else {
                         drawHiddenTile(tl, cell)

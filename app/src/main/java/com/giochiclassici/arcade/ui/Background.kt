@@ -10,98 +10,107 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
-import kotlin.math.pow
-import kotlin.math.sin
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.math.max
 import kotlin.random.Random
 
-private class Star(val x: Float, val y: Float, val r: Float, val phase: Float, val speed: Float)
+/** Una forma della moquette da sala giochi: triangoli, anelli, zig-zag, croci e quadrati sparsi. */
+private class CarpetShape(val x: Float, val y: Float, val kind: Int, val color: Color, val size: Float, val rot: Float, val spin: Float)
 
-/** Sfondo synthwave animato: cielo stellato, sole al neon e griglia in prospettiva. */
-@Composable
-fun SynthwaveBackground(modifier: Modifier = Modifier) {
-    val time by rememberTime()
-    val stars = remember {
-        val rnd = Random(7)
-        List(110) { Star(rnd.nextFloat(), rnd.nextFloat() * 0.64f, rnd.nextFloat() * 1.6f + 0.5f, rnd.nextFloat() * 6.28f, 1f + rnd.nextFloat() * 2f) }
-    }
-    Canvas(modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val horizon = h * 0.68f
-        drawRect(Brush.verticalGradient(listOf(Neon.Bg0, Color(0xFF1A0B3D), Color(0xFF3A0F55)), 0f, horizon))
-        for (s in stars) {
-            val a = 0.35f + 0.65f * (0.5f + 0.5f * sin(time * s.speed + s.phase))
-            drawCircle(Color.White, s.r * density * 0.6f, Offset(s.x * w, s.y * h), alpha = a * 0.8f)
-        }
-        // Sole
-        val sunR = w * 0.3f
-        val sunC = Offset(w / 2f, horizon - sunR * 0.35f)
-        drawCircle(
-            Brush.radialGradient(listOf(Neon.Pink.copy(alpha = 0.35f), Color.Transparent), sunC, sunR * 1.9f),
-            sunR * 1.9f, sunC,
-        )
-        val sunPath = Path().apply { addOval(androidx.compose.ui.geometry.Rect(sunC, sunR)) }
-        clipPath(sunPath) {
-            drawRect(
-                Brush.verticalGradient(listOf(Neon.Yellow, Neon.Orange, Neon.Pink), sunC.y - sunR, sunC.y + sunR * 0.4f),
-                Offset(sunC.x - sunR, sunC.y - sunR), Size(sunR * 2, sunR * 2),
-            )
-            var y = sunC.y - sunR * 0.05f
-            var band = sunR * 0.035f
-            val scroll = (time * 0.25f) % 1f
-            while (y < sunC.y + sunR) {
-                drawRect(Color(0xFF3A0F55), Offset(sunC.x - sunR, y + band * scroll * 4f), Size(sunR * 2, band))
-                y += band * 4f
-                band *= 1.3f
-            }
-        }
-        // Terreno
-        drawRect(
-            Brush.verticalGradient(listOf(Color(0xFF12062E), Neon.Bg0), horizon, h),
-            Offset(0f, horizon), Size(w, h - horizon),
-        )
-        val gridColor = Neon.Pink
-        val n = 14
-        val t = (time * 0.5f) % 1f
-        for (i in 0 until n) {
-            val p = ((i + t) / n).pow(2.2f)
-            val y = horizon + (h - horizon) * p
-            drawLine(gridColor, Offset(0f, y), Offset(w, y), (1f + p * 2.5f) * density * 0.6f, alpha = 0.15f + 0.6f * p)
-        }
-        for (k in -12..12) {
-            val xb = w / 2f + k * w * 0.16f
-            drawLine(gridColor, Offset(w / 2f + k * w * 0.012f, horizon), Offset(xb, h), density * 1.1f, alpha = 0.45f)
-        }
-        drawLine(Neon.Cyan, Offset(0f, horizon), Offset(w, horizon), density * 2f, alpha = 0.9f)
-        drawRect(
-            Brush.verticalGradient(listOf(Neon.Cyan.copy(alpha = 0.25f), Color.Transparent), horizon - 30f * density, horizon),
-            Offset(0f, horizon - 30f * density), Size(w, 30f * density),
+private val CARPET_COLORS = listOf(Neon.Pink, Neon.Cyan, Neon.Yellow, Neon.Purple, Neon.Green, Neon.Orange)
+
+private fun carpet(seed: Int, n: Int): List<CarpetShape> {
+    val rnd = Random(seed)
+    return List(n) {
+        CarpetShape(
+            rnd.nextFloat(), rnd.nextFloat(), rnd.nextInt(5), CARPET_COLORS[rnd.nextInt(CARPET_COLORS.size)],
+            10f + rnd.nextFloat() * 16f, rnd.nextFloat() * 360f, (rnd.nextFloat() - 0.5f) * 20f,
         )
     }
 }
 
-/** Sfondo più sobrio per le schermate di gioco. */
+private fun DrawScope.drawCarpet(shapes: List<CarpetShape>, time: Float, alpha: Float, drift: Float) {
+    val w = size.width
+    val h = size.height
+    val stroke = Stroke(2.2f * density)
+    for (s in shapes) {
+        val y = ((s.y + time * drift) % 1f) * (h + 60f * density) - 30f * density
+        val c = Offset(s.x * w, y)
+        val r = s.size * density
+        rotate(s.rot + time * s.spin, c) {
+            when (s.kind) {
+                0 -> drawPath(Path().apply {
+                    moveTo(c.x, c.y - r); lineTo(c.x + r * 0.87f, c.y + r * 0.5f); lineTo(c.x - r * 0.87f, c.y + r * 0.5f); close()
+                }, s.color, alpha = alpha, style = stroke)
+                1 -> drawCircle(s.color, r * 0.7f, c, alpha = alpha, style = stroke)
+                2 -> drawPath(Path().apply {
+                    moveTo(c.x - r, c.y); lineTo(c.x - r * 0.5f, c.y - r * 0.4f); lineTo(c.x, c.y)
+                    lineTo(c.x + r * 0.5f, c.y - r * 0.4f); lineTo(c.x + r, c.y)
+                }, s.color, alpha = alpha, style = stroke)
+                3 -> {
+                    drawRect(s.color, Offset(c.x - r * 0.6f, c.y - 1.2f * density), Size(r * 1.2f, 2.4f * density), alpha)
+                    drawRect(s.color, Offset(c.x - 1.2f * density, c.y - r * 0.6f), Size(2.4f * density, r * 1.2f), alpha)
+                }
+                else -> drawRect(s.color, Offset(c.x - r * 0.45f, c.y - r * 0.45f), Size(r * 0.9f, r * 0.9f), alpha, style = stroke)
+            }
+        }
+    }
+}
+
+private fun DrawScope.vignette(strength: Float) {
+    val c = Offset(size.width / 2f, size.height / 2f)
+    val r = max(size.width, size.height) * 0.75f
+    drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = strength)), c, r))
+}
+
+/** Sfondo del menu: la moquette cosmica di una sala giochi, al buio. */
+@Composable
+fun ArcadeBackground(modifier: Modifier = Modifier) {
+    val time by rememberTime()
+    val shapes = remember { carpet(11, 70) }
+    Canvas(modifier.fillMaxSize()) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF0B0914), Color(0xFF130F1E), Color(0xFF0B0914))))
+        drawCarpet(shapes, time, 0.17f, 0.012f)
+        vignette(0.75f)
+    }
+}
+
+/** Sfondo per le schermate di gioco: la stessa moquette, appena accennata nel colore del gioco. */
 @Composable
 fun GameBackground(accent: Color, modifier: Modifier = Modifier) {
     val time by rememberTime()
+    val shapes = remember(accent) {
+        carpet(accent.hashCode(), 40).map { CarpetShape(it.x, it.y, it.kind, if (it.kind % 2 == 0) accent else it.color, it.size, it.rot, it.spin) }
+    }
     Canvas(modifier.fillMaxSize()) {
         drawRect(Brush.verticalGradient(listOf(Neon.Bg0, Neon.Bg1, Neon.Bg0)))
-        val step = 34f * density
-        val off = (time * 8f * density) % step
-        var y = -step + off
-        while (y < size.height) {
-            var x = 0f
-            while (x < size.width) {
-                drawCircle(accent, 1.1f * density, Offset(x, y), alpha = 0.12f)
-                x += step
-            }
-            y += step
-        }
-        drawCircle(
-            Brush.radialGradient(listOf(accent.copy(alpha = 0.10f), Color.Transparent), Offset(size.width / 2, size.height * 0.15f), size.width),
-            size.width, Offset(size.width / 2, size.height * 0.15f),
-        )
+        drawCarpet(shapes, time, 0.07f, 0.006f)
+        vignette(0.7f)
+    }
+}
+
+/**
+ * Effetto monitor CRT sopra a tutta l'app: righe di scansione e bordi più scuri.
+ * Le righe sono una texture 1×3 ripetuta, quindi costano un solo rettangolo.
+ */
+@Composable
+fun CrtOverlay(modifier: Modifier = Modifier) {
+    val brush = remember {
+        val b = android.graphics.Bitmap.createBitmap(1, 3, android.graphics.Bitmap.Config.ARGB_8888)
+        b.setPixel(0, 0, android.graphics.Color.TRANSPARENT)
+        b.setPixel(0, 1, android.graphics.Color.TRANSPARENT)
+        b.setPixel(0, 2, android.graphics.Color.argb(52, 0, 0, 0))
+        ShaderBrush(ImageShader(b.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+    }
+    Canvas(modifier.fillMaxSize()) {
+        drawRect(brush)
+        vignette(0.35f)
     }
 }

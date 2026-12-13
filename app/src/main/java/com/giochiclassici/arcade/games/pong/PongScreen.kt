@@ -32,6 +32,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,7 @@ import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.PixelText
 import com.giochiclassici.arcade.ui.NeonButton
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.OverlayPanel
@@ -124,9 +126,8 @@ fun PongScreen(onExit: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (game.mode == PongMode.CPU) "1vCPU · ${game.difficulty.label.uppercase()}" else "1v1 · DUELLO LOCALE",
-                        color = Neon.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("SCAMBI ${hud.rally}", color = Neon.Yellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    PixelText(if (game.mode == PongMode.CPU) "1VCPU · ${game.difficulty.label.uppercase()}" else "1V1 · DUELLO LOCALE", Neon.TextDim, 10.sp, shadow = null)
+                    PixelText("SCAMBI ${hud.rally}", Neon.Yellow, 10.sp, shadow = null)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
                     PongBoard(game, frame)
@@ -146,7 +147,7 @@ fun PongScreen(onExit: () -> Unit) {
                     if (game.mode == PongMode.CPU) "Trascina su e giù per muovere la racchetta\nTastiera: W / S oppure ↑ / ↓"
                     else "G1: metà sinistra · G2: metà destra\nTrascinate su e giù · Tastiera: W / S e ↑ / ↓",
                     Modifier.fillMaxWidth().padding(12.dp), color = Neon.TextDim, fontSize = 12.sp,
-                    textAlign = TextAlign.Center, lineHeight = 19.sp,
+                    textAlign = TextAlign.Center, lineHeight = 19.sp, fontFamily = FontFamily.Monospace,
                 )
             }
 
@@ -154,13 +155,13 @@ fun PongScreen(onExit: () -> Unit) {
                 NeonText("PONG", Neon.Teal, 42.sp, glow = 32f, letterSpacing = 6.sp)
                 val time by rememberTime()
                 Canvas(Modifier.fillMaxWidth().height(100.dp).padding(horizontal = 30.dp)) { drawPongPreview(time) }
-                Text("IL DUELLO ORIGINALE", color = Neon.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                PixelText("IL DUELLO ORIGINALE", Neon.TextDim, 10.sp, shadow = null)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PongChoice("1vCPU", mode == PongMode.CPU, Modifier.weight(1f)) { mode = PongMode.CPU }
                     PongChoice("1v1", mode == PongMode.LOCAL, Modifier.weight(1f)) { mode = PongMode.LOCAL }
                 }
                 if (mode == PongMode.CPU) {
-                    Text("DIFFICOLTÀ CPU", color = Neon.TextDim, fontSize = 11.sp, letterSpacing = 1.sp)
+                    PixelText("DIFFICOLTÀ CPU", Neon.TextDim, 10.sp, shadow = null)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PongDifficulty.entries.forEach { d ->
                             PongChoice(d.label, difficulty == d, Modifier.weight(1f)) { difficulty = d }
@@ -170,7 +171,7 @@ fun PongScreen(onExit: () -> Unit) {
                 Text(
                     if (mode == PongMode.CPU) "Tu a sinistra, CPU a destra.\nTrascina su e giù: il primo a 11 vince!"
                     else "Due giocatori sullo stesso schermo.\nOgnuno trascina nella propria metà. Si vince a 11!",
-                    color = Neon.Text, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp,
+                    color = Neon.Text, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp, fontFamily = FontFamily.Monospace,
                 )
                 NeonButton("Inizia partita", Neon.Teal, Modifier.fillMaxWidth(), filled = true, onClick = start)
                 NeonButton("Menu", Neon.TextDim, Modifier.fillMaxWidth(), onClick = onExit)
@@ -204,7 +205,7 @@ fun PongScreen(onExit: () -> Unit) {
 private fun PongChoice(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Raised(if (selected) Surface3D.solid(Neon.Teal) else Surface3D.dark(Neon.Teal), modifier,
         corner = 12.dp, depth = 4.dp, onClick = onClick) {
-        Text(label.uppercase(), Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
-            color = if (selected) Neon.Bg0 else Neon.Teal, fontSize = 12.sp, fontWeight = FontWeight.Black)
+        PixelText(label.uppercase(), if (selected) Neon.Bezel else Neon.Teal, 11.sp, Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            textAlign = TextAlign.Center, autoFit = true, shadow = null)
     }
 }

@@ -4,7 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import com.giochiclassici.arcade.core.Services
+import com.giochiclassici.arcade.menu.GameDetailScreen
+import com.giochiclassici.arcade.ui.CrtOverlay
+import com.giochiclassici.arcade.ui.easeOutCubic
 import com.giochiclassici.arcade.audio.Audio
 import com.giochiclassici.arcade.audio.Songs
 import com.giochiclassici.arcade.games.blocks.BlocksScreen
@@ -36,11 +43,14 @@ import com.giochiclassici.arcade.ui.Neon
 
 private const val MENU = "menu"
 private const val SETTINGS = "settings"
+private const val DETAIL = "detail:"
 
 @Composable
 fun ArcadeApp() {
-    // Schermata corrente: menu, impostazioni o il nome di un gioco
+    // Schermata corrente: menu, impostazioni, scheda di un gioco ("detail:NOME") o il nome di un gioco
     var route by rememberSaveable { mutableStateOf(MENU) }
+    // Il gioco in primo piano nel carosello: ci si torna uscendo da un gioco.
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { Updater.checkOnStartup(scope) }
     LaunchedEffect(route) {
@@ -60,28 +70,55 @@ fun ArcadeApp() {
             }
         )
     }
-    Box(Modifier.fillMaxSize().background(Neon.Bg0)) {
+    Box(Modifier.fillMaxSize().background(Neon.Bezel)) {
         AnimatedContent(
             targetState = route,
-            transitionSpec = {
-                (fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.94f)) togetherWith fadeOut(tween(220))
-            },
+            transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(260)) },
             label = "screen",
         ) { r ->
-            val exit = { route = MENU }
-            when (r) {
-                MENU -> MenuScreen(onPlay = { route = it.name }, onSettings = { route = SETTINGS })
-                SETTINGS -> SettingsScreen(onBack = exit)
-                GameId.SNAKE.name -> SnakeScreen(onExit = exit)
-                GameId.MINES.name -> MinesScreen(onExit = exit)
-                GameId.BREAKOUT.name -> BreakoutScreen(onExit = exit)
-                GameId.INVADERS.name -> InvadersScreen(onExit = exit)
-                GameId.BLOCKS.name -> BlocksScreen(onExit = exit)
-                GameId.PONG.name -> PongScreen(onExit = exit)
-                GameId.SUDOKU.name -> SudokuScreen(onExit = exit)
-                GameId.TRIS.name -> TrisScreen(onExit = exit)
-                GameId.FLIPPER.name -> FlipperScreen(onExit = exit)
+            // Cambio schermata come un monitor che si spegne e si riaccende.
+            val p by transition.animateFloat(
+                transitionSpec = { tween(if (targetState == EnterExitState.Visible) 420 else 240) },
+                label = "power",
+            ) { if (it == EnterExitState.Visible) 1f else 0f }
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val a = (p / 0.4f).coerceIn(0f, 1f)
+                    val b = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
+                    scaleX = 0.3f + 0.7f * easeOutCubic(a)
+                    scaleY = 0.008f + 0.992f * easeOutCubic(b)
+                }.drawWithContent {
+                    drawContent()
+                    // Lampo bianco dell'accensione
+                    val flash = (1f - p) * 0.9f
+                    if (flash > 0.01f) drawRect(Neon.Cream, alpha = flash)
+                },
+            ) {
+                val exit = { route = MENU }
+                when {
+                    r == MENU -> MenuScreen(
+                        initial = selected,
+                        onSelect = { selected = it.name },
+                        onOpen = { route = DETAIL + it.name },
+                        onSettings = { route = SETTINGS },
+                    )
+                    r == SETTINGS -> SettingsScreen(onBack = exit)
+                    r.startsWith(DETAIL) -> {
+                        val g = GameId.valueOf(r.removePrefix(DETAIL))
+                        GameDetailScreen(g, onPlay = { selected = g.name; route = g.name }, onBack = exit)
+                    }
+                    r == GameId.SNAKE.name -> SnakeScreen(onExit = exit)
+                    r == GameId.MINES.name -> MinesScreen(onExit = exit)
+                    r == GameId.BREAKOUT.name -> BreakoutScreen(onExit = exit)
+                    r == GameId.INVADERS.name -> InvadersScreen(onExit = exit)
+                    r == GameId.BLOCKS.name -> BlocksScreen(onExit = exit)
+                    r == GameId.PONG.name -> PongScreen(onExit = exit)
+                    r == GameId.SUDOKU.name -> SudokuScreen(onExit = exit)
+                    r == GameId.TRIS.name -> TrisScreen(onExit = exit)
+                    r == GameId.FLIPPER.name -> FlipperScreen(onExit = exit)
+                }
             }
         }
+        if (Services.prefs.crt) CrtOverlay()
     }
 }

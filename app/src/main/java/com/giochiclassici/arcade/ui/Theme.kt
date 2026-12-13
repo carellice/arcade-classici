@@ -8,21 +8,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 
+/**
+ * Palette "cabinato": nero da sala giochi e colori a fosfori pieni, come su un monitor CRT.
+ * (Il nome Neon resta per non toccare ogni gioco.)
+ */
 object Neon {
-    val Bg0 = Color(0xFF07061A)
-    val Bg1 = Color(0xFF140B36)
-    val Panel = Color(0xFF181240)
-    val PanelHi = Color(0xFF241A5C)
-    val Cyan = Color(0xFF22F2FF)
-    val Pink = Color(0xFFFF3EA5)
-    val Yellow = Color(0xFFFFE14D)
-    val Green = Color(0xFF3DFF8B)
-    val Orange = Color(0xFFFF8A3D)
-    val Purple = Color(0xFFA56BFF)
-    val Red = Color(0xFFFF4D5E)
-    val Teal = Color(0xFF2DE2B5)
-    val Text = Color(0xFFEDEBFF)
-    val TextDim = Color(0xFF9C97C9)
+    val Bg0 = Color(0xFF0A0910)
+    val Bg1 = Color(0xFF15131D)
+    val Panel = Color(0xFF1B1924)
+    val PanelHi = Color(0xFF292636)
+    val Cyan = Color(0xFF3FD8F2)
+    val Pink = Color(0xFFFF4F9A)
+    val Yellow = Color(0xFFFFCB2F)
+    val Green = Color(0xFF4BE36B)
+    val Orange = Color(0xFFFF8A2A)
+    val Purple = Color(0xFFA07CFF)
+    val Red = Color(0xFFFF4343)
+    val Teal = Color(0xFF2FD4AE)
+    val Text = Color(0xFFF3EEDF)
+    val TextDim = Color(0xFF8F8A9E)
+
+    /** Cornice del monitor e plastica scura del cabinato. */
+    val Bezel = Color(0xFF050407)
+    val Plastic = Color(0xFF1F1C27)
+    val Cream = Color(0xFFFFF1C9)
 }
 
 /** Cerchio con alone luminoso. */
@@ -30,12 +39,14 @@ fun DrawScope.glowCircle(
     color: Color,
     center: Offset,
     radius: Float,
-    glow: Float = radius * 1.6f,
-    intensity: Float = 0.55f,
+    glow: Float = radius * 0.9f,
+    intensity: Float = 0.32f,
 ) {
+    // Alone contenuto: un bagliore da fosfori, non un neon.
+    val g = glow * 0.6f
     drawCircle(
-        Brush.radialGradient(listOf(color.copy(alpha = intensity), Color.Transparent), center, radius + glow),
-        radius + glow,
+        Brush.radialGradient(listOf(color.copy(alpha = intensity * 0.6f), Color.Transparent), center, radius + g),
+        radius + g,
         center,
     )
     drawCircle(color, radius, center)
@@ -47,14 +58,14 @@ fun DrawScope.glowRoundRect(
     topLeft: Offset,
     size: Size,
     corner: Float,
-    glow: Float = 10f,
-    intensity: Float = 0.3f,
+    glow: Float = 6f,
+    intensity: Float = 0.18f,
     fill: Brush? = null,
 ) {
-    for (i in 3 downTo 1) {
-        val g = glow * i / 3f
+    for (i in 2 downTo 1) {
+        val g = glow * 0.6f * i / 2f
         drawRoundRect(
-            color.copy(alpha = intensity / 3f),
+            color.copy(alpha = intensity * 0.25f),
             Offset(topLeft.x - g, topLeft.y - g),
             Size(size.width + 2 * g, size.height + 2 * g),
             CornerRadius(corner + g),

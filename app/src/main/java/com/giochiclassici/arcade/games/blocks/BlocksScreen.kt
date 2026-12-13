@@ -62,6 +62,7 @@ import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.drawPixelArt
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.Raised
 import com.giochiclassici.arcade.ui.ResultPanel
@@ -207,7 +208,7 @@ private fun Modifier.blocksControls(game: BlocksGame, cell: Float): Modifier = p
 @Composable
 private fun SidePanel(game: BlocksGame, best: Int, width: Dp, height: Dp) {
     Column(Modifier.width(width).height(height), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("PROSSIMO", color = Neon.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        com.giochiclassici.arcade.ui.PixelText("PROSSIMO", Neon.TextDim, 9.sp, shadow = null)
         Spacer(Modifier.height(4.dp))
         Box(Modifier.size(width).recessed(14.dp).padding(10.dp)) {
             Canvas(Modifier.fillMaxSize()) {
@@ -240,15 +241,13 @@ private fun DropButton(modifier: Modifier, onClick: () -> Unit) {
 
 /** Doppia freccia verso il basso che termina su una barra, in un quadrato di lato [s]. */
 fun DrawScope.drawDropIcon(color: Color, s: Float) {
-    val w = s
-    val h = s
-    val st = w * 0.13f
-    for (k in 0..1) {
-        val y = h * (0.12f + k * 0.3f)
-        drawLine(color, Offset(w * 0.2f, y), Offset(w * 0.5f, y + h * 0.26f), st, StrokeCap.Round)
-        drawLine(color, Offset(w * 0.8f, y), Offset(w * 0.5f, y + h * 0.26f), st, StrokeCap.Round)
-    }
-    drawLine(color, Offset(w * 0.15f, h * 0.9f), Offset(w * 0.85f, h * 0.9f), st, StrokeCap.Round)
+    drawPixelArt(
+        listOf(
+            "#.......#", ".#.....#.", "..#...#..", "...#.#...", "#...#...#",
+            ".#.....#.", "..#...#..", "...#.#...", "....#....", ".........", "#########",
+        ),
+        Offset((s - s / 11f * 9f) / 2f, 0f), s / 11f, mapOf('#' to color),
+    )
 }
 
 /** Disegna un pezzo centrato in un riquadro quadrato di lato [box]. */
@@ -262,21 +261,14 @@ fun DrawScope.drawPiecePreview(p: Piece, box: Float, offset: Offset = Offset.Zer
     for ((x, y) in cells) drawBlock(Offset(ox + (x - minX) * c, oy + (y - minY) * c), c, p.color)
 }
 
-/** Blocco in rilievo: faccia illuminata, bordo scuro e riflesso. */
+/** Blocco a pixel: smusso chiaro in alto a sinistra, scuro in basso a destra, punto di luce. */
 fun DrawScope.drawBlock(tl: Offset, s: Float, color: Color, alpha: Float = 1f, flash: Float = 0f) {
-    val g = s * 0.06f
-    val o = tl + Offset(g, g)
-    val sz = Size(s - 2 * g, s - 2 * g)
-    val r = CornerRadius(s * 0.16f)
-    drawRoundRect(color, o - Offset(g, g), Size(sz.width + 2 * g, sz.height + 2 * g), CornerRadius(s * 0.22f), alpha = 0.18f * alpha)
-    drawRoundRect(lerp(color, Color.Black, 0.5f), o, sz, r, alpha = alpha)
-    val face = Size(sz.width, sz.height * 0.86f)
-    drawRoundRect(
-        Brush.verticalGradient(listOf(lerp(color, Color.White, 0.35f), color, lerp(color, Color.Black, 0.2f)), o.y, o.y + face.height),
-        o, face, r, alpha = alpha,
-    )
-    drawRoundRect(Color.White, o + Offset(sz.width * 0.14f, sz.height * 0.1f), Size(sz.width * 0.5f, sz.height * 0.12f), r, alpha = 0.4f * alpha)
-    if (flash > 0f) drawRoundRect(Color.White, o, sz, r, alpha = flash * 0.7f * alpha)
+    val u = s / 8f
+    drawRect(lerp(color, Color.Black, 0.55f), tl, Size(s, s), alpha = alpha)
+    drawRect(lerp(color, Color.White, 0.5f), tl, Size(s - u, s - u), alpha = alpha)
+    drawRect(color, tl + Offset(u, u), Size(s - 2 * u, s - 2 * u), alpha = alpha)
+    drawRect(Color.White, tl + Offset(u * 2, u * 2), Size(u, u), alpha = 0.7f * alpha)
+    if (flash > 0f) drawRect(Color.White, tl, Size(s, s), alpha = flash * 0.7f * alpha)
 }
 
 @Composable
@@ -289,11 +281,18 @@ private fun BlocksBoard(game: BlocksGame, cell: Float) {
         val w = cell * game.cols
         val h = cell * game.rows
         translate(sx, sy) {
-            // Pozzo
-            drawRoundRect(Color(0xCC07061A), Offset.Zero, Size(w, h), CornerRadius(cell * 0.3f))
-            for (c in 1 until game.cols) drawLine(Neon.Orange, Offset(c * cell, 0f), Offset(c * cell, h), 1f, alpha = 0.08f)
-            for (r in 1 until game.rows) drawLine(Neon.Orange, Offset(0f, r * cell), Offset(w, r * cell), 1f, alpha = 0.08f)
-            drawRoundRect(Neon.Orange, Offset.Zero, Size(w, h), CornerRadius(cell * 0.3f), alpha = 0.7f, style = Stroke(3f))
+            // Pozzo: fondo nero, puntini di griglia e cornice a mattoncini
+            val u = cell / 8f
+            drawRect(Neon.Bezel, Offset(-u * 2, -u * 2), Size(w + u * 4, h + u * 4))
+            drawRect(Color(0xFF0B0A12), Offset.Zero, Size(w, h))
+            for (c in 1 until game.cols) for (r in 1 until game.rows) {
+                drawRect(Neon.Orange, Offset(c * cell - u / 2, r * cell - u / 2), Size(u, u), alpha = 0.18f)
+            }
+            for (k in 0 until (h / (cell / 2)).toInt() + 1) {
+                val c = if (k % 2 == 0) Color(0xFF6B3A12) else Color(0xFF8A4C18)
+                drawRect(c, Offset(-u * 2, k * cell / 2), Size(u * 2, cell / 2))
+                drawRect(c, Offset(w, k * cell / 2), Size(u * 2, cell / 2))
+            }
 
             // Blocchi fermi
             val clearP = if (game.clearing.isNotEmpty()) 1f - game.clearT / 0.38f else 0f
@@ -318,11 +317,11 @@ private fun BlocksBoard(game: BlocksGame, cell: Float) {
                 val gy = game.ghostY()
                 for ((x, y) in game.cells(y = gy)) {
                     if (y < 0) continue
-                    val i = cell * 0.1f
-                    drawRoundRect(
-                        game.piece.color, Offset(x * cell + i, y * cell + i), Size(cell - 2 * i, cell - 2 * i),
-                        CornerRadius(cell * 0.14f), alpha = 0.45f, style = Stroke(2.5f),
-                    )
+                    // Ombra a puntini, come un retino
+                    val q = cell / 4f
+                    for (dy in 0 until 4) for (dx in 0 until 4) if ((dx + dy) % 2 == 0) {
+                        drawRect(game.piece.color, Offset(x * cell + dx * q, y * cell + dy * q), Size(q, q), alpha = 0.35f)
+                    }
                 }
                 // Pezzo in caduta
                 for ((x, y) in game.cells()) if (y >= 0) drawBlock(Offset(x * cell, y * cell), cell, game.piece.color)

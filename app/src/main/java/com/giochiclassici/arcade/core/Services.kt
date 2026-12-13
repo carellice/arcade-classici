@@ -40,6 +40,14 @@ class Prefs(context: Context) {
         private set
     var haptics by mutableStateOf(sp.getBoolean("haptics", true))
         private set
+    /** Righe di scansione da monitor CRT sopra a tutta l'app. */
+    var crt by mutableStateOf(sp.getBoolean("crt", true))
+        private set
+
+    fun toggleCrt() {
+        crt = !crt
+        sp.edit { putBoolean("crt", crt) }
+    }
 
     fun toggleMusic() {
         music = !music

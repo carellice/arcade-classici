@@ -51,6 +51,8 @@ import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.PixelText
+import com.giochiclassici.arcade.ui.drawPixelText
 import com.giochiclassici.arcade.ui.Raised
 import com.giochiclassici.arcade.ui.ResultPanel
 import com.giochiclassici.arcade.ui.StatBox
@@ -137,7 +139,7 @@ private fun DifficultyBar(current: SudokuDiff, onSelect: (SudokuDiff) -> Unit) {
     ) {
         for (d in SudokuDiff.entries) {
             val label: @Composable (Color) -> Unit = { fg ->
-                Text(d.label.uppercase(), color = fg, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.5.sp)
+                PixelText(d.label.uppercase(), fg, 12.sp, shadow = null)
             }
             if (d == current) {
                 Raised(Surface3D.solid(Neon.Yellow), Modifier.weight(1f).fillMaxHeight(), corner = 18.dp, depth = 4.dp) { label(Neon.Bg0) }
@@ -171,16 +173,18 @@ private fun NumberPad(game: SudokuGame) {
                         onLongClick = { game.toggleExcluded(n) },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(n.toString(), color = Neon.Bg0.copy(alpha = if (crossed) 0.55f else 1f), fontSize = 24.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
+                            PixelText(n.toString(), Neon.Bezel, 24.sp, alpha = if (crossed) 0.55f else 1f, shadow = Color.White.copy(alpha = 0.35f))
                             if (crossed) Canvas(Modifier.size(30.dp)) {
-                                drawLine(Neon.Pink, Offset(size.width * 0.15f, size.height * 0.85f), Offset(size.width * 0.85f, size.height * 0.15f), strokeWidth = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                // Sbarra a scalini
+                                val q = size.width / 10f
+                                for (k in 1 until 9) drawRect(Neon.Pink, Offset(k * q, size.height - (k + 1) * q), Size(q * 1.5f, q * 1.5f))
                             }
                         }
                     }
                 }
                 if (row.last == 9) {
                     Raised(Surface3D.solid(Neon.Pink), Modifier.weight(1f).fillMaxHeight(), corner = 14.dp, depth = 4.dp, onClick = { game.input(0) }) {
-                        Text("✕", color = Neon.Bg0, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        PixelText("✕", Neon.Bezel, 24.sp, shadow = Color.White.copy(alpha = 0.35f))
                     }
                 }
             }
@@ -220,7 +224,7 @@ private fun DrawScope.drawBoard(game: SudokuGame, cell: Float, styles: NumberSty
     val sel = game.selected
     val selValue = if (sel >= 0) game.grid[sel] else 0
     val won = game.phase == SudokuPhase.WON
-    drawRoundRect(Color(0xFF0B0920), cornerRadius = CornerRadius(cell * 0.25f))
+    drawRect(Color(0xFF0B0A12))
     for (i in 0 until 81) {
         val x = i % 9; val y = i / 9
         val tl = Offset(x * cell, y * cell)
@@ -241,21 +245,25 @@ private fun DrawScope.drawBoard(game: SudokuGame, cell: Float, styles: NumberSty
         }
         val n = game.grid[i]
         if (n != 0) {
-            val l: TextLayoutResult = when {
-                game.given[i] -> styles.given[n]
-                game.conflict(i) || n != game.solution[i] -> styles.wrong[n]
-                else -> styles.typed[n]
+            val col = when {
+                game.given[i] -> Neon.Text
+                game.conflict(i) || n != game.solution[i] -> Neon.Pink
+                else -> Neon.Cyan
             }
-            val c = tl + Offset(cell / 2, cell / 2)
-            drawText(l, topLeft = c - Offset(l.size.width / 2f, l.size.height / 2f), shadow = if (game.given[i]) null else Shadow(Neon.Cyan, Offset.Zero, cell * 0.25f))
+            drawPixelText(n.toString(), tl + Offset(cell / 2, cell * 0.56f), cell * 0.075f, col, Color.Black.copy(alpha = 0.7f))
         }
     }
-    for (k in 0..9) {
-        val thick = k % 3 == 0
-        val color = if (thick) Neon.Yellow.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.14f)
-        val w = if (thick) cell * 0.06f else cell * 0.02f
-        drawLine(color, Offset(k * cell, 0f), Offset(k * cell, size.height), w)
-        drawLine(color, Offset(0f, k * cell), Offset(size.width, k * cell), w)
+    // Linee sottili tra le caselle, spesse e gialle attorno ai riquadri (pixel interi: niente sbavature)
+    val thin = kotlin.math.max(1f, (cell * 0.03f).toInt().toFloat())
+    val thick = kotlin.math.max(2f, (cell * 0.07f).toInt().toFloat())
+    for (k in 0..9) if (k % 3 != 0) {
+        drawRect(Color.White.copy(alpha = 0.12f), Offset(k * cell - thin / 2, 0f), Size(thin, size.height))
+        drawRect(Color.White.copy(alpha = 0.12f), Offset(0f, k * cell - thin / 2), Size(size.width, thin))
+    }
+    for (k in 0..9 step 3) {
+        val x = (k * cell - thick / 2).coerceIn(0f, size.width - thick)
+        drawRect(Neon.Yellow.copy(alpha = 0.85f), Offset(x, 0f), Size(thick, size.height))
+        drawRect(Neon.Yellow.copy(alpha = 0.85f), Offset(0f, x), Size(size.width, thick))
     }
 }
 

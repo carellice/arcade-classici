@@ -15,7 +15,12 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.drawPixelArt
 import com.giochiclassici.arcade.ui.easeOutBack
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -77,7 +82,8 @@ private fun sample(points: List<Offset>, cell: Float, bulges: List<Float>): Samp
 }
 
 /**
- * Serpente in stile 3D. [points] = linea centrale in pixel dalla testa alla coda.
+ * Serpente a pixel. [points] = linea centrale in pixel dalla testa alla coda.
+ * Il movimento resta fluido, ma tutto viene allineato a una griglia di "pixel grossi" (1/8 di casella).
  * Se [board] non è nullo, il serpente viene disegnato anche "dall'altra parte" del campo
  * quando attraversa un bordo (va usato dentro un clipRect delle stesse dimensioni).
  */
@@ -116,21 +122,37 @@ private fun DrawScope.drawSnakeOnce(s: Samples, cell: Float, time: Float, dead: 
     val head = if (dead) SnakeColors.DeadHead else SnakeColors.Head
     val tail = if (dead) SnakeColors.DeadTail else SnakeColors.Tail
     val n = s.count
-    val shadowOff = cell * 0.16f
-    // Ombra proiettata sul campo
-    for (i in n - 1 downTo 0) drawCircle(Color.Black, s.r[i] * 1.02f, Offset(s.x[i], s.y[i] + shadowOff), alpha = 0.3f)
+    val q = cell / 8f
+    fun snap(v: Float) = floor(v / q) * q
+    fun half(i: Int) = max(q, (s.r[i] / q).roundToInt() * q)
+    // Ombra netta sul campo
+    for (i in n - 1 downTo 0) {
+        val h = half(i)
+        drawRect(Color.Black, Offset(snap(s.x[i] - h) + q, snap(s.y[i] - h) + q * 1.5f), Size(h * 2, h * 2), alpha = 0.35f)
+    }
     // Contorno scuro
-    for (i in n - 1 downTo 0) drawCircle(SnakeColors.Outline, s.r[i] + cell * 0.05f, Offset(s.x[i], s.y[i]))
-    // Corpo con sfumatura testa → coda e ombreggiatura inferiore
     for (i in n - 1 downTo 0) {
+        val h = half(i) + q
+        drawRect(SnakeColors.Outline, Offset(snap(s.x[i] - h), snap(s.y[i] - h)), Size(h * 2, h * 2))
+    }
+    // Corpo: lato in ombra, poi la faccia chiara spostata in alto a sinistra
+    for (i in n - 1 downTo 0) {
+        val h = half(i)
         val c = lerp(head, tail, s.f[i])
-        drawCircle(lerp(c, Color.Black, 0.3f), s.r[i], Offset(s.x[i], s.y[i]))
+        drawRect(lerp(c, Color.Black, 0.35f), Offset(snap(s.x[i] - h), snap(s.y[i] - h)), Size(h * 2, h * 2))
     }
     for (i in n - 1 downTo 0) {
+        val h = half(i)
         val c = lerp(head, tail, s.f[i])
-        drawCircle(c, s.r[i] * 0.8f, Offset(s.x[i], s.y[i] - s.r[i] * 0.14f))
+        drawRect(c, Offset(snap(s.x[i] - h), snap(s.y[i] - h)), Size(h * 2 - q, h * 2 - q))
     }
-    // Macchie sul dorso
+    // Filo di luce sul dorso
+    for (i in n - 1 downTo 0) {
+        val h = half(i)
+        if (h < q * 2) continue
+        drawRect(Color.White, Offset(snap(s.x[i] - h) + q, snap(s.y[i] - h) + q), Size(q, q), alpha = 0.35f)
+    }
+    // Macchie a scacchi
     var nextSpot = cell * 0.9f
     var side = 1f
     for (i in 1 until n - 1) {
@@ -141,172 +163,194 @@ private fun DrawScope.drawSnakeOnce(s: Samples, cell: Float, time: Float, dead: 
         val l = sqrt(tx * tx + ty * ty).coerceAtLeast(0.001f)
         val px = -ty / l; val py = tx / l
         val rr = s.r[i]
-        drawCircle(
-            if (dead) Color(0xFF4A1020) else SnakeColors.Spot, rr * 0.24f,
-            Offset(s.x[i] + px * rr * 0.32f * side, s.y[i] + py * rr * 0.32f * side - rr * 0.05f), alpha = 0.55f,
+        drawRect(
+            if (dead) Color(0xFF4A1020) else SnakeColors.Spot,
+            Offset(snap(s.x[i] + px * rr * 0.32f * side - q), snap(s.y[i] + py * rr * 0.32f * side - q)), Size(q * 2, q * 2),
+            alpha = 0.7f,
         )
     }
-    // Riflesso lucido lungo il dorso
-    for (i in n - 1 downTo 0) {
-        val rr = s.r[i]
-        drawCircle(Color.White, rr * 0.36f, Offset(s.x[i] - rr * 0.22f, s.y[i] - rr * 0.36f), alpha = 0.22f)
-    }
-    drawSnakeHead(Offset(s.x[0], s.y[0]), s.r[0], cell, hd, time, dead, head)
+    drawSnakeHead(Offset(s.x[0], s.y[0]), cell, hd, time, dead, head)
 }
 
-private fun DrawScope.drawSnakeHead(c: Offset, bodyR: Float, cell: Float, dir: Offset, time: Float, dead: Boolean, color: Color) {
-    val angle = atan2(dir.y, dir.x) * 180f / PI.toFloat()
-    val len = max(bodyR, cell * 0.39f) * 2.75f
-    val wid = max(bodyR, cell * 0.39f) * 2.35f
+/** Testa vista dall'alto, rivolta a destra; viene girata nelle quattro direzioni. */
+private val HEAD = listOf(
+    "..OOOOOO..",
+    ".OLLWWHHO.",
+    "OLHHWPHHHO",
+    "OHHHHHHHNO",
+    "OHHHHHHHHO",
+    "OHHHHHHHHO",
+    "OHHHHHHHNO",
+    "OHHHWPHHHO",
+    ".OHHWWHHO.",
+    "..OOOOOO..",
+)
+
+private fun DrawScope.drawSnakeHead(c: Offset, cell: Float, dir: Offset, time: Float, dead: Boolean, color: Color) {
+    val q = cell / 8f
+    val px = q * 1.2f
+    val size10 = px * 10f
     val center = c + dir * (cell * 0.08f)
-    // Lingua biforcuta che guizza ogni tanto
+    val tl = Offset(floor((center.x - size10 / 2) / q) * q, floor((center.y - size10 / 2) / q) * q)
+    // Lingua biforcuta a pixel che guizza ogni tanto
     val tp = (time % 2.6f) / 0.32f
+    val horizontal = abs(dir.x) >= abs(dir.y)
+    val dx = if (horizontal) sign(dir.x) else 0f
+    val dy = if (horizontal) 0f else sign(dir.y)
     if (!dead && tp < 1f) {
-        val ext = sin(tp * PI.toFloat()) * cell * 0.45f
-        val base = center + dir * (len * 0.45f)
-        val tip = base + dir * ext
-        val perp = Offset(-dir.y, dir.x)
-        drawLine(Color(0xFFFF3D6E), base, tip, cell * 0.06f, StrokeCap.Round)
-        drawLine(Color(0xFFFF3D6E), tip, tip + dir * (cell * 0.1f) + perp * (cell * 0.08f), cell * 0.05f, StrokeCap.Round)
-        drawLine(Color(0xFFFF3D6E), tip, tip + dir * (cell * 0.1f) - perp * (cell * 0.08f), cell * 0.05f, StrokeCap.Round)
+        val ext = (sin(tp * PI.toFloat()) * 4f).roundToInt()
+        val mid = tl + Offset(size10 / 2 - q / 2, size10 / 2 - q / 2)
+        for (k in 0..ext) {
+            val o = mid + Offset(dx, dy) * (size10 / 2 + k * q)
+            drawRect(Color(0xFFFF3D6E), o, Size(q, q))
+        }
+        if (ext >= 3) {
+            val tip = mid + Offset(dx, dy) * (size10 / 2 + (ext + 1) * q)
+            val perp = Offset(dy, dx) * q
+            drawRect(Color(0xFFFF3D6E), tip + perp, Size(q, q))
+            drawRect(Color(0xFFFF3D6E), tip - perp, Size(q, q))
+        }
     }
-    rotate(angle, center) {
-        val tl = Offset(center.x - len / 2, center.y - wid / 2)
-        drawOval(Color.Black, tl + Offset(0f, cell * 0.16f), Size(len, wid), alpha = 0.3f)
-        drawOval(SnakeColors.Outline, tl - Offset(cell * 0.05f, cell * 0.05f), Size(len + cell * 0.1f, wid + cell * 0.1f))
-        drawOval(
-            Brush.radialGradient(
-                listOf(lerp(color, Color.White, 0.35f), color, lerp(color, Color.Black, 0.3f)),
-                Offset(center.x, center.y - wid * 0.25f), wid * 0.9f,
-            ),
-            tl, Size(len, wid),
-        )
-        // Narici
-        drawCircle(SnakeColors.Outline, cell * 0.035f, Offset(center.x + len * 0.4f, center.y - wid * 0.12f))
-        drawCircle(SnakeColors.Outline, cell * 0.035f, Offset(center.x + len * 0.4f, center.y + wid * 0.12f))
-    }
-    // Occhi (fuori dalla rotazione: le pupille guardano nella direzione di marcia)
-    val perp = Offset(-dir.y, dir.x)
     val blink = !dead && (time % 3.4f) < 0.13f
-    for (sgn in listOf(-1f, 1f)) {
-        val e = center + dir * (len * 0.08f) + perp * (wid * 0.3f * sgn)
-        val er = cell * 0.17f
-        drawCircle(SnakeColors.Outline, er + cell * 0.035f, e)
-        if (dead) {
-            drawCircle(Color.White, er, e)
-            val k = er * 0.55f
-            drawLine(SnakeColors.Outline, e - Offset(k, k), e + Offset(k, k), cell * 0.05f, StrokeCap.Round)
-            drawLine(SnakeColors.Outline, e + Offset(k, -k), e + Offset(-k, k), cell * 0.05f, StrokeCap.Round)
-        } else if (blink) {
-            drawLine(SnakeColors.Outline, e - perp * er, e + perp * er, cell * 0.06f, StrokeCap.Round)
-        } else {
-            drawCircle(Color.White, er, e)
-            val pupil = e + dir * (er * 0.35f)
-            drawCircle(Color(0xFF101030), er * 0.55f, pupil)
-            drawCircle(Color.White, er * 0.2f, pupil + Offset(-er * 0.2f, -er * 0.25f))
+    val colors = mapOf(
+        'O' to SnakeColors.Outline,
+        'H' to color,
+        'L' to lerp(color, Color.White, 0.45f),
+        'N' to SnakeColors.Outline,
+        'W' to when { dead -> Color.White; blink -> lerp(color, Color.Black, 0.35f); else -> Color.White },
+        'P' to when { dead -> SnakeColors.Outline; blink -> lerp(color, Color.Black, 0.35f); else -> Color(0xFF101030) },
+    )
+    // Ombra della testa
+    drawRect(Color.Black, tl + Offset(q, q * 1.5f), Size(size10, size10), alpha = 0.3f)
+    for (y in 0 until 10) for (x in 0 until 10) {
+        val ch = HEAD[y][x]
+        val col = colors[ch] ?: continue
+        // (x, y) nello sprite verso destra → posizione girata nella direzione di marcia
+        val (ox, oy) = when {
+            horizontal && dx > 0f -> x to y
+            horizontal -> 9 - x to y
+            dy > 0f -> y to x
+            else -> y to 9 - x
+        }
+        drawRect(col, tl + Offset(ox * px, oy * px), Size(px, px))
+    }
+    if (dead) {
+        // occhi a croce
+        for (e in listOf(2, 7)) {
+            val (ox, oy) = if (horizontal) (if (dx > 0f) 5 else 4) to e else e to (if (dy > 0f) 5 else 4)
+            drawRect(SnakeColors.Outline, tl + Offset(ox * px, oy * px), Size(px, px))
         }
     }
 }
 
-/** Mela 3D che rimbalza leggermente. [scale] serve per le animazioni di comparsa/ingestione. */
+private val APPLE = listOf(
+    "....B.GG.",
+    "....BGG..",
+    ".RRRBRRR.",
+    "RRWRRRRRR",
+    "RWRRRRRRD",
+    "RRRRRRRRD",
+    "RRRRRRRDD",
+    ".RRRRRDD.",
+    "..RR.DD..",
+)
+private val APPLE_COLORS = mapOf(
+    'R' to Color(0xFFFF2E5A), 'D' to Color(0xFFB3123F), 'W' to Color(0xFFFFD6E0),
+    'B' to Color(0xFF8A5222), 'G' to Color(0xFF4BE36B),
+)
+
+/** Mela a pixel che saltella. [scale] serve per le animazioni di comparsa/ingestione. */
 fun DrawScope.drawApple(center: Offset, cell: Float, time: Float, scale: Float = 1f) {
     if (scale <= 0.01f) return
-    val bob = sin(time * 4f) * cell * 0.05f
-    val r = cell * 0.34f * scale
-    val c = center + Offset(0f, -cell * 0.04f + bob)
-    // Ombra che si allarga/stringe col rimbalzo
-    val sh = 1f - bob / (cell * 0.2f)
-    drawOval(
-        Color.Black.copy(alpha = 0.35f),
-        Offset(center.x - r * 0.85f * sh, center.y + r * 0.85f), Size(r * 1.7f * sh, r * 0.45f),
-    )
-    drawCircle(Neon.Pink.copy(alpha = 0.18f), r * 1.6f, c)
-    drawCircle(Color(0xFF6E0A26), r * 1.05f, c + Offset(0f, r * 0.04f))
-    drawCircle(
-        Brush.radialGradient(
-            listOf(Color(0xFFFFA3C2), Color(0xFFFF2E6A), Color(0xFFB3123F)),
-            c + Offset(-r * 0.35f, -r * 0.4f), r * 1.5f,
-        ),
-        r, c,
-    )
-    drawOval(Color.White.copy(alpha = 0.7f), c + Offset(-r * 0.55f, -r * 0.6f), Size(r * 0.45f, r * 0.3f))
-    drawLine(Color(0xFF6B3E1E), c + Offset(0f, -r * 0.85f), c + Offset(r * 0.12f, -r * 1.3f), cell * 0.07f * scale, StrokeCap.Round)
-    rotate(-30f, c + Offset(r * 0.45f, -r * 1.1f)) {
-        drawOval(
-            Brush.linearGradient(listOf(Color(0xFF7DFF8C), Color(0xFF1E9E4A))),
-            c + Offset(r * 0.15f, -r * 1.3f), Size(r * 0.7f, r * 0.38f),
-        )
-    }
+    val q = cell / 8f
+    val bob = if (sin(time * 4f) > 0f) -q * 0.5f else 0f
+    val px = cell * 0.1f * scale
+    val tl = Offset(center.x - px * 4.5f, center.y - px * 4.5f + bob - cell * 0.04f)
+    // Ombra a terra
+    drawRect(Color.Black.copy(alpha = 0.35f), Offset(center.x - px * 3.5f, center.y + px * 4.2f), Size(px * 7f, px * 1.2f))
+    drawPixelArt(APPLE, tl, px, APPLE_COLORS)
 }
 
-/** Stella dorata 3D con anello del tempo rimasto. */
+private val STAR = listOf(
+    "....O....",
+    "...OYO...",
+    "...OYO...",
+    "OOOYWYOOO",
+    "OYYYYYYYO",
+    ".OYYYYYO.",
+    ".OYYOYYO.",
+    "OYYO.OYYO",
+    "OOO...OOO",
+)
+
+/** Stella bonus a pixel con il tempo rimasto in quadratini attorno. */
 fun DrawScope.drawStar(center: Offset, cell: Float, time: Float, timeLeft: Float = 1f) {
-    val r = cell * 0.46f * (1f + 0.06f * sin(time * 7f))
-    val bob = sin(time * 3.5f) * cell * 0.05f
-    val c = center + Offset(0f, bob - cell * 0.04f)
-    drawCircle(Brush.radialGradient(listOf(Neon.Yellow.copy(alpha = 0.45f), Color.Transparent), c, r * 2.3f), r * 2.3f, c)
-    fun star(rr: Float, at: Offset): Path {
-        val p = Path()
-        for (i in 0 until 10) {
-            val a = -PI.toFloat() / 2 + i * PI.toFloat() / 5
-            val k = if (i % 2 == 0) rr else rr * 0.48f
-            val q = at + Offset(cos(a) * k, sin(a) * k)
-            if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y)
-        }
-        p.close()
-        return p
-    }
-    rotate(sin(time * 2f) * 14f, c) {
-        drawPath(star(r, c + Offset(0f, cell * 0.12f)), Color.Black.copy(alpha = 0.3f))
-        drawPath(star(r * 1.08f, c), Color(0xFF7A4A00))
-        drawPath(star(r, c + Offset(0f, cell * 0.04f)), Color(0xFFC77800))
-        drawPath(star(r * 0.92f, c), Brush.linearGradient(listOf(Color(0xFFFFF6B0), Color(0xFFFFC21A)), c - Offset(r, r), c + Offset(r, r)))
-        drawPath(star(r * 0.4f, c - Offset(r * 0.15f, r * 0.2f)), Color.White.copy(alpha = 0.45f))
-    }
+    val pulse = if ((time * 6f).toInt() % 2 == 0) 1f else 1.08f
+    val px = cell * 0.11f * pulse
+    val c = center + Offset(0f, if (sin(time * 3.5f) > 0f) -cell * 0.05f else 0f)
+    val colors = mapOf('O' to Color(0xFFB36200), 'Y' to Neon.Yellow, 'W' to Color.White)
+    drawPixelArt(STAR, c - Offset(px * 4.5f, px * 4.5f), px, colors)
     if (timeLeft < 1f) {
-        drawArc(
-            Neon.Yellow, -90f, 360f * timeLeft, false,
-            center - Offset(cell * 0.66f, cell * 0.66f), Size(cell * 1.32f, cell * 1.32f),
-            style = Stroke(cell * 0.07f, cap = StrokeCap.Round), alpha = 0.85f,
-        )
+        // 16 quadratini sul perimetro: si spengono man mano che il tempo passa
+        val n = 16
+        val lit = (n * timeLeft).roundToInt()
+        val half = cell * 0.62f
+        val sq = cell * 0.09f
+        for (i in 0 until n) {
+            val t = i / n.toFloat() * 4f
+            val side = t.toInt()
+            val f = t - side
+            val pos = when (side) {
+                0 -> Offset(-half + f * half * 2, -half)
+                1 -> Offset(half, -half + f * half * 2)
+                2 -> Offset(half - f * half * 2, half)
+                else -> Offset(-half, half - f * half * 2)
+            }
+            drawRect(if (i < lit) Neon.Yellow else Neon.Yellow.copy(alpha = 0.15f), center + pos - Offset(sq / 2, sq / 2), Size(sq, sq))
+        }
     }
 }
 
 /**
- * Campo di gioco in rilievo: cornice 3D, piastrelle e bordi "portale" animati
- * per ricordare che si può attraversarli.
+ * Campo di gioco: un monitor a fosfori verdi con cornice a pixel e bordi "portale"
+ * tratteggiati che scorrono, per ricordare che si possono attraversare.
  */
 fun DrawScope.drawSnakeBoard(w: Float, h: Float, cell: Float, time: Float, pulse: Float) {
-    val frame = cell * 0.32f
-    val r = cell * 0.5f
-    // Cornice: ombra, fianco e faccia
-    drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(-frame, -frame + cell * 0.3f), Size(w + 2 * frame, h + 2 * frame), CornerRadius(r + frame))
-    drawRoundRect(Color(0xFF0E3B33), Offset(-frame, -frame + cell * 0.18f), Size(w + 2 * frame, h + 2 * frame), CornerRadius(r + frame))
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color(0xFF3B7E6E), Color(0xFF1B4C43)), -frame, h + frame),
-        Offset(-frame, -frame), Size(w + 2 * frame, h + 2 * frame), CornerRadius(r + frame),
-    )
-    drawRoundRect(Color.White.copy(alpha = 0.25f), Offset(-frame, -frame), Size(w + 2 * frame, h + 2 * frame), CornerRadius(r + frame), style = Stroke(1.5f * density))
-    // Fondo incavato
-    drawRoundRect(Color(0xFF0B1F24), Offset.Zero, Size(w, h), CornerRadius(r))
-    // Piastrelle a scacchiera con leggero rilievo
-    val g = cell * 0.04f
+    val q = cell / 8f
+    val frame = q * 3f
+    // Cornice: ombra, plastica e filo di luce
+    drawRect(Color.Black.copy(alpha = 0.5f), Offset(-frame + q, -frame + q * 2), Size(w + 2 * frame, h + 2 * frame))
+    drawRect(Color(0xFF173A30), Offset(-frame, -frame), Size(w + 2 * frame, h + 2 * frame))
+    drawRect(Color(0xFF2E6B58), Offset(-frame, -frame), Size(w + 2 * frame, q))
+    drawRect(Neon.Bezel, Offset(-q, -q), Size(w + 2 * q, h + 2 * q))
+    // Fondo scuro a scacchiera appena accennata
+    drawRect(Color(0xFF081712), Offset.Zero, Size(w, h))
     for (yy in 0 until (h / cell).toInt()) for (xx in 0 until (w / cell).toInt()) {
-        val tl = Offset(xx * cell + g, yy * cell + g)
-        val col = if ((xx + yy) % 2 == 0) Color(0xFF13343A) else Color(0xFF102C32)
-        drawRoundRect(col, tl, Size(cell - 2 * g, cell - 2 * g), CornerRadius(cell * 0.16f))
+        if ((xx + yy) % 2 == 0) drawRect(Color(0xFF0C2019), Offset(xx * cell, yy * cell), Size(cell, cell))
+        // Puntino al centro di ogni casella, come una griglia di fosfori
+        drawRect(Color(0xFF1A3D30), Offset(xx * cell + cell / 2 - q / 2, yy * cell + cell / 2 - q / 2), Size(q, q))
     }
-    // Ombra interna in alto (profondità)
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), 0f, cell * 1.2f),
-        Offset.Zero, Size(w, cell * 1.2f), CornerRadius(r),
-    )
-    // Bordi portale tratteggiati in movimento
-    val dash = PathEffect.dashPathEffect(floatArrayOf(cell * 0.45f, cell * 0.3f), -time * cell * 1.5f)
-    drawRoundRect(
-        Neon.Cyan.copy(alpha = 0.35f + 0.25f * pulse), Offset(1f, 1f), Size(w - 2f, h - 2f), CornerRadius(r),
-        style = Stroke(cell * 0.08f, pathEffect = dash, cap = StrokeCap.Round, join = StrokeJoin.Round),
-    )
+    // Bordi portale: trattini quadrati che scorrono sul perimetro
+    val dash = cell * 0.5f
+    val per = 2 * (w + h)
+    val off = (time * cell * 1.5f) % dash
+    val a = 0.35f + 0.35f * pulse
+    var d = -off
+    while (d < per) {
+        val len = dash * 0.55f
+        for (k in 0 until 2) {
+            val p = d + k * len / 2
+            if (p < 0f || p > per) continue
+            val pos = when {
+                p < w -> Offset(p, 0f)
+                p < w + h -> Offset(w - q, p - w)
+                p < 2 * w + h -> Offset(2 * w + h - p, h - q)
+                else -> Offset(0f, per - p)
+            }
+            drawRect(Neon.Cyan, pos, Size(q, q), alpha = a)
+        }
+        d += dash
+    }
 }
 
 /** Animazione di comparsa per il cibo appena generato. */

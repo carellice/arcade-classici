@@ -8,34 +8,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.giochiclassici.arcade.ui.Neon
-import com.giochiclassici.arcade.ui.glowRoundRect
+import androidx.compose.ui.graphics.lerp
 import kotlin.math.sin
 
+/** Racchetta a pixel: blocco pieno con ombra netta e filo di luce. */
 fun DrawScope.drawPongPaddle(x: Float, y: Float, width: Float, height: Float, color: Color) {
     val top = Offset(x - width / 2, y - height / 2)
-    drawRoundRect(Color.Black.copy(alpha = 0.6f), top + Offset(5f, 9f), Size(width, height), CornerRadius(width / 3))
-    glowRoundRect(color, top, Size(width, height), width / 3, glow = width * 0.8f,
-        fill = Brush.horizontalGradient(listOf(color, Color.White, color), top.x, top.x + width))
-    drawLine(Color.White.copy(alpha = 0.8f), top + Offset(width * 0.25f, 8f),
-        top + Offset(width * 0.25f, height - 8f), width * 0.1f)
+    val u = width / 4f
+    drawRect(Color.Black.copy(alpha = 0.5f), top + Offset(u, u * 1.5f), Size(width, height))
+    drawRect(lerp(color, Color.Black, 0.5f), top, Size(width, height))
+    drawRect(color, top, Size(width - u, height - u))
+    drawRect(lerp(color, Color.White, 0.6f), top + Offset(u, u), Size(u, height - u * 3))
 }
 
+/** Pallina quadrata come nell'originale, con scia di quadratini. */
 fun DrawScope.drawPongBall(center: Offset, radius: Float, trail: List<PongPoint> = emptyList()) {
     trail.forEachIndexed { i, p ->
         val t = (i + 1f) / (trail.size + 1f)
-        drawRoundRect(Neon.Yellow.copy(alpha = t * 0.3f),
-            Offset(p.x - radius * t, p.y - radius * t), Size(radius * 2 * t, radius * 2 * t), CornerRadius(4f))
+        drawRect(Neon.Yellow.copy(alpha = t * 0.3f), Offset(p.x - radius * t, p.y - radius * t), Size(radius * 2 * t, radius * 2 * t))
     }
-    glowRoundRect(Neon.Yellow, center - Offset(radius, radius), Size(radius * 2, radius * 2), radius * 0.25f,
-        glow = radius * 1.4f, fill = Brush.verticalGradient(listOf(Color.White, Neon.Yellow), center.y - radius, center.y + radius))
+    drawRect(Color.Black.copy(alpha = 0.45f), center - Offset(radius, radius) + Offset(radius * 0.4f, radius * 0.5f), Size(radius * 2, radius * 2))
+    drawRect(Neon.Yellow, center - Offset(radius, radius), Size(radius * 2, radius * 2))
+    drawRect(Color.White, center - Offset(radius, radius), Size(radius * 1.5f, radius * 1.5f))
+    drawRect(Neon.Yellow, center - Offset(radius * 0.5f, radius * 0.5f), Size(radius * 1.5f, radius * 1.5f))
 }
 
 /** Stessa miniatura animata nel menu e nella scelta della modalità. */
 fun DrawScope.drawPongPreview(time: Float) {
     val w = size.width
     val h = size.height
-    for (i in 0..8) drawLine(Neon.TextDim.copy(alpha = 0.25f),
-        Offset(w / 2, h * i / 9), Offset(w / 2, h * (i + 0.5f) / 9), w * 0.018f)
+    for (i in 0..8) drawRect(Neon.TextDim.copy(alpha = 0.35f), Offset(w / 2 - w * 0.012f, h * i / 9), Size(w * 0.024f, h * 0.5f / 9))
     val ballX = w * (0.1f + (1 - kotlin.math.abs((time * 0.6f % 2) - 1)) * 0.8f)
     val ballY = h * (0.5f + sin(time * 2.2f) * 0.3f)
     drawPongPaddle(w * 0.08f, h * (0.5f + sin(time * 2.2f - 0.3f) * 0.3f), w * 0.06f, h * 0.3f, Neon.Teal)
@@ -46,17 +48,17 @@ fun DrawScope.drawPongPreview(time: Float) {
 fun DrawScope.drawPongArena(game: PongGame) {
     val w = PongGame.WIDTH
     val h = PongGame.HEIGHT
-    drawRoundRect(Brush.verticalGradient(listOf(Neon.Panel.copy(alpha = 0.85f), Neon.Bg0)),
-        Offset.Zero, Size(w, h), CornerRadius(28f))
-    for (x in 1..9) drawLine(Neon.Teal.copy(alpha = 0.035f), Offset(x * 100f, 0f), Offset(x * 100f, h), 1.5f)
-    for (y in 1..13) drawLine(Neon.Teal.copy(alpha = 0.035f), Offset(0f, y * 100f), Offset(w, y * 100f), 1.5f)
-    drawRoundRect(Neon.Teal.copy(alpha = 0.35f), Offset(2f, 2f), Size(w - 4f, h - 4f), CornerRadius(28f), style = Stroke(3f))
-    drawCircle(Neon.TextDim.copy(alpha = 0.12f), 140f, Offset(w / 2, h / 2), style = Stroke(3f))
-    for (i in 0..25) drawLine(Neon.TextDim.copy(alpha = 0.25f),
-        Offset(w / 2, 40f + i * 52f), Offset(w / 2, 66f + i * 52f), 5f)
+    // Campo nero, rete a quadratini e muri a blocchi: come il cabinato originale
+    drawRect(Neon.Bezel, Offset(-8f, -8f), Size(w + 16f, h + 16f))
+    drawRect(Color(0xFF0B0A12), Offset.Zero, Size(w, h))
+    for (i in 0..25) drawRect(Neon.TextDim.copy(alpha = 0.4f), Offset(w / 2 - 6f, 40f + i * 52f), Size(12f, 24f))
     for (y in listOf(PongGame.WALL, h - PongGame.WALL)) {
-        drawLine(Neon.Teal.copy(alpha = 0.1f), Offset(25f, y), Offset(w - 25f, y), 18f)
-        drawLine(Neon.Teal.copy(alpha = 0.8f), Offset(25f, y), Offset(w - 25f, y), 4f)
+        var x = 0f
+        var k = 0
+        while (x < w) {
+            drawRect(if (k % 2 == 0) Neon.Teal else lerp(Neon.Teal, Color.Black, 0.4f), Offset(x, y - 8f), Size(40f, 16f), alpha = 0.8f)
+            x += 40f; k++
+        }
     }
     if (game.flash > 0f) {
         val color = if (game.lastScorer == 1) Neon.Teal else Neon.Pink

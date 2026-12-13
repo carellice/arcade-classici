@@ -58,6 +58,9 @@ import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.PixelText
+import com.giochiclassici.arcade.ui.drawPixelArt
+import com.giochiclassici.arcade.ui.drawPixelText
 import com.giochiclassici.arcade.ui.NeonIcons.dig
 import com.giochiclassici.arcade.ui.NeonIcons.flag
 import com.giochiclassici.arcade.ui.Raised
@@ -189,7 +192,7 @@ private fun Segment(
                 Canvas(Modifier.size(17.dp)) { icon(fg) }
                 Spacer(Modifier.width(8.dp))
             }
-            Text(label.uppercase(), color = fg, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 1.5.sp)
+            PixelText(label.uppercase(), fg, 12.sp, shadow = null)
         }
     }
     if (selected) {
@@ -211,53 +214,42 @@ private fun FaceButton(face: Face, onClick: () -> Unit) {
     }
 }
 
+private val FACE_BASE = listOf(
+    "...#####...",
+    ".##YYYYY##.",
+    ".#YYYYYYY#.",
+    "#YYYYYYYYY#",
+    "#YYYYYYYYY#",
+    "#YYYYYYYYY#",
+    "#YYYYYYYYY#",
+    "#YYYYYYYYY#",
+    ".#YYYYYYY#.",
+    ".##YYYYY##.",
+    "...#####...",
+)
+
+/** Faccina a pixel sul tasto del campo minato. */
 fun DrawScope.drawFace(face: Face) {
-    val w = size.width
-    val c = Offset(w / 2, w / 2)
+    val px = size.minDimension / 11f
+    val o = Offset((size.width - px * 11f) / 2f, (size.height - px * 11f) / 2f)
+    drawPixelArt(FACE_BASE, o, px, mapOf('#' to Color(0xFF3A2A00), 'Y' to Color(0xFFFFE066)))
     val col = Color(0xFF3A2A00)
-    val eyeY = w * 0.4f
+    fun dot(x: Int, y: Int) = drawRect(col, o + Offset(x * px, y * px), Size(px, px))
     when (face) {
-        Face.DEAD -> for (ex in listOf(0.34f, 0.66f)) {
-            val e = Offset(w * ex, eyeY); val r = w * 0.07f
-            drawLine(col, e - Offset(r, r), e + Offset(r, r), w * 0.06f, StrokeCap.Round)
-            drawLine(col, e + Offset(r, -r), e + Offset(-r, r), w * 0.06f, StrokeCap.Round)
-        }
-        Face.COOL -> {
-            drawRoundRect(col, Offset(w * 0.2f, eyeY - w * 0.08f), Size(w * 0.26f, w * 0.14f), androidx.compose.ui.geometry.CornerRadius(w * 0.05f))
-            drawRoundRect(col, Offset(w * 0.54f, eyeY - w * 0.08f), Size(w * 0.26f, w * 0.14f), androidx.compose.ui.geometry.CornerRadius(w * 0.05f))
-            drawLine(col, Offset(w * 0.46f, eyeY - w * 0.03f), Offset(w * 0.54f, eyeY - w * 0.03f), w * 0.05f)
-        }
-        else -> for (ex in listOf(0.34f, 0.66f)) drawCircle(col, w * 0.06f, Offset(w * ex, eyeY))
+        Face.DEAD -> { for (e in listOf(3, 7)) { dot(e - 1, 3); dot(e + 1, 3); dot(e, 4); dot(e - 1, 5); dot(e + 1, 5) } }
+        Face.COOL -> { for (x in 2..8) dot(x, 4); for (x in listOf(2, 3, 4, 6, 7, 8)) dot(x, 5) }
+        else -> { dot(3, 4); dot(7, 4); dot(3, 5); dot(7, 5) }
     }
     when (face) {
-        Face.HAPPY, Face.COOL -> drawArc(
-            col, 20f, 140f, false, Offset(w * 0.27f, w * 0.38f), Size(w * 0.46f, w * 0.3f),
-            style = Stroke(w * 0.07f, cap = StrokeCap.Round),
-        )
-        Face.WOW -> drawCircle(col, w * 0.09f, Offset(w / 2, w * 0.68f), style = Stroke(w * 0.06f))
-        Face.DEAD -> drawArc(
-            col, 200f, 140f, false, Offset(w * 0.3f, w * 0.62f), Size(w * 0.4f, w * 0.24f),
-            style = Stroke(w * 0.07f, cap = StrokeCap.Round),
-        )
+        Face.HAPPY, Face.COOL -> { dot(3, 7); dot(7, 7); for (x in 4..6) dot(x, 8) }
+        Face.WOW -> { dot(5, 7); dot(4, 8); dot(6, 8); dot(5, 9) }
+        Face.DEAD -> { for (x in 4..6) dot(x, 7); dot(3, 8); dot(7, 8) }
     }
 }
 
 @Composable
 private fun MinesBoard(game: MinesGame, cell: Float, flagMode: Boolean) {
     val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val numbers: List<TextLayoutResult> = remember(cell) {
-        (0..8).map {
-            measurer.measure(
-                it.toString(),
-                TextStyle(
-                    fontSize = with(density) { (cell * 0.58f).toSp() },
-                    fontWeight = FontWeight.Black,
-                    color = NumberColors[it],
-                ),
-            )
-        }
-    }
     val mode by rememberUpdatedState(flagMode)
     val wDp = with(density) { (cell * game.cols).toDp() }
     val hDp = with(density) { (cell * game.rows).toDp() }
@@ -295,13 +287,7 @@ private fun MinesBoard(game: MinesGame, cell: Float, flagMode: Boolean) {
                         drawRevealedTile(tl, cell, a)
                         val num = game.adj[i]
                         if (num > 0) {
-                            val l = numbers[num]
-                            drawText(
-                                l,
-                                topLeft = center - Offset(l.size.width / 2f, l.size.height / 2f),
-                                alpha = a,
-                                shadow = Shadow(NumberColors[num], Offset.Zero, cell * 0.3f),
-                            )
+                            drawPixelText(num.toString(), center + Offset(0f, cell * 0.06f), cell * 0.085f, NumberColors[num], Color.Black.copy(alpha = 0.7f), alpha = a)
                         }
                     }
                     else -> {

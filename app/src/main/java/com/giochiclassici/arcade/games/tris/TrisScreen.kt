@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -45,6 +46,8 @@ import com.giochiclassici.arcade.core.Services
 import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.PixelText
+import com.giochiclassici.arcade.ui.drawPixelArt
 import com.giochiclassici.arcade.ui.NeonButton
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.OverlayPanel
@@ -99,7 +102,7 @@ fun TrisScreen(onExit: () -> Unit) {
                 StatBox("Pari", (g?.draws ?: 0).toString(), Neon.TextDim)
                 StatBox(if (cpu) "CPU ◯" else "G2 ◯", (g?.oWins ?: 0).toString(), Neon.Pink)
             }
-            Text(
+            PixelText(
                 when {
                     g == null -> ""
                     g.over && g.winner == 0 -> "PAREGGIO!"
@@ -107,14 +110,14 @@ fun TrisScreen(onExit: () -> Unit) {
                     g.cpuTurn -> "LA CPU CI PENSA…"
                     else -> "TOCCA A " + playerLabel(g, g.turn)
                 },
-                Modifier.fillMaxWidth().padding(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
                 color = when {
                     g == null -> Neon.TextDim
                     g.over && g.winner == 0 -> Neon.Yellow
                     (if (g.over) g.winner else g.turn) == 1 -> Neon.Cyan
                     else -> Neon.Pink
                 },
-                fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, textAlign = TextAlign.Center,
+                fontSize = 16.sp, textAlign = TextAlign.Center,
             )
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                 val side = with(LocalDensity.current) { min(maxWidth.toPx(), maxHeight.toPx()) }
@@ -133,13 +136,13 @@ fun TrisScreen(onExit: () -> Unit) {
 
         OverlayPanel(game == null && !showTutorial, accent) {
             NeonText("TRIS", accent, 42.sp, glow = 32f, letterSpacing = 6.sp)
-            Text("TRE IN FILA PER VINCERE", color = Neon.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            PixelText("TRE IN FILA PER VINCERE", Neon.TextDim, 10.sp, shadow = null)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TrisChoice("1vCPU", mode == TrisMode.CPU, Modifier.weight(1f)) { mode = TrisMode.CPU }
                 TrisChoice("1v1", mode == TrisMode.LOCAL, Modifier.weight(1f)) { mode = TrisMode.LOCAL }
             }
             if (mode == TrisMode.CPU) {
-                Text("DIFFICOLTÀ CPU", color = Neon.TextDim, fontSize = 11.sp, letterSpacing = 1.sp)
+                PixelText("DIFFICOLTÀ CPU", Neon.TextDim, 10.sp, shadow = null)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TrisDifficulty.entries.forEach { d ->
                         TrisChoice(d.label, difficulty == d, Modifier.weight(1f)) { difficulty = d }
@@ -150,6 +153,7 @@ fun TrisScreen(onExit: () -> Unit) {
                 if (mode == TrisMode.CPU) "Tu sei ✕, la CPU è ◯.\nChi comincia cambia a ogni partita."
                 else "Due giocatori sullo stesso telefono:\nG1 è ✕, G2 è ◯. Passatevelo a turno!",
                 color = Neon.Text, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
             )
             NeonButton("Inizia partita", accent, Modifier.fillMaxWidth(), filled = true) {
                 game = TrisGame(mode, difficulty); version++; Audio.play(Sfx.Start)
@@ -177,8 +181,8 @@ private fun winnerLabel(g: TrisGame) = when {
 private fun TrisChoice(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Raised(if (selected) Surface3D.solid(Neon.Purple) else Surface3D.dark(Neon.Purple), modifier,
         corner = 12.dp, depth = 4.dp, onClick = onClick) {
-        Text(label.uppercase(), Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
-            color = if (selected) Neon.Bg0 else Neon.Purple, fontSize = 12.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        PixelText(label.uppercase(), if (selected) Neon.Bezel else Neon.Purple, 11.sp, Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            textAlign = TextAlign.Center, autoFit = true, shadow = null)
     }
 }
 
@@ -210,32 +214,64 @@ private fun TrisBoard(game: TrisGame, version: Int, side: Float, onTap: (Int) ->
         if (line != null) {
             val from = Offset((line[0] % 3 + 0.5f) * cell, (line[0] / 3 + 0.5f) * cell)
             val to = Offset((line[2] % 3 + 0.5f) * cell, (line[2] / 3 + 0.5f) * cell)
-            drawLine(Neon.Yellow.copy(alpha = 0.35f), from, to, cell * 0.16f, StrokeCap.Round)
-            drawLine(Neon.Yellow, from, to, cell * 0.05f, StrokeCap.Round)
+            // Linea vincente a quadratini
+            val steps = 24
+            val q = cell * 0.08f
+            for (k in 0..steps) {
+                val p = from + (to - from) * (k / steps.toFloat())
+                drawRect(Neon.Yellow, p - Offset(q / 2, q / 2), Size(q, q))
+            }
         }
     }
 }
 
+/** Griglia a pixel: linee spesse fatte di blocchi, con ombra netta. */
 private fun DrawScope.drawGrid(cell: Float, color: Color) {
+    val u = cell / 16f
     for (k in 1..2) {
-        for ((w, a) in listOf(cell * 0.09f to 0.18f, cell * 0.03f to 0.9f)) {
-            drawLine(color.copy(alpha = a), Offset(k * cell, cell * 0.08f), Offset(k * cell, cell * 2.92f), w, StrokeCap.Round)
-            drawLine(color.copy(alpha = a), Offset(cell * 0.08f, k * cell), Offset(cell * 2.92f, k * cell), w, StrokeCap.Round)
-        }
+        drawRect(Color.Black.copy(alpha = 0.5f), Offset(k * cell - u + u, u * 2 + u), Size(u * 2, cell * 3 - u * 4))
+        drawRect(Color.Black.copy(alpha = 0.5f), Offset(u * 2 + u, k * cell - u + u), Size(cell * 3 - u * 4, u * 2))
+        drawRect(color, Offset(k * cell - u, u * 2), Size(u * 2, cell * 3 - u * 4))
+        drawRect(color, Offset(u * 2, k * cell - u), Size(cell * 3 - u * 4, u * 2))
     }
 }
 
-/** Segni al neon: un alone largo e trasparente sotto un tratto pieno. */
+private val X_ART = listOf(
+    "##.....##",
+    "###...###",
+    ".###.###.",
+    "..#####..",
+    "...###...",
+    "..#####..",
+    ".###.###.",
+    "###...###",
+    "##.....##",
+)
+private val O_ART = listOf(
+    "..#####..",
+    ".#######.",
+    "###...###",
+    "##.....##",
+    "##.....##",
+    "##.....##",
+    "###...###",
+    ".#######.",
+    "..#####..",
+)
+
+/** Segni a pixel con ombra netta. */
 private fun DrawScope.drawX(c: Offset, r: Float, alpha: Float) {
-    for ((w, a) in listOf(r * 0.5f to 0.25f, r * 0.2f to 1f)) {
-        drawLine(Neon.Cyan.copy(alpha = a * alpha), c + Offset(-r, -r), c + Offset(r, r), w, StrokeCap.Round)
-        drawLine(Neon.Cyan.copy(alpha = a * alpha), c + Offset(r, -r), c + Offset(-r, r), w, StrokeCap.Round)
-    }
+    val px = r * 2f / 9f
+    val tl = c - Offset(r, r)
+    drawPixelArt(X_ART, tl + Offset(px * 0.7f, px * 0.7f), px, mapOf('#' to Color.Black), alpha * 0.5f)
+    drawPixelArt(X_ART, tl, px, mapOf('#' to Neon.Cyan), alpha)
 }
 
 private fun DrawScope.drawO(c: Offset, r: Float, alpha: Float) {
-    drawCircle(Neon.Pink.copy(alpha = 0.25f * alpha), r, c, style = Stroke(r * 0.5f))
-    drawCircle(Neon.Pink.copy(alpha = alpha), r, c, style = Stroke(r * 0.2f))
+    val px = r * 2f / 9f
+    val tl = c - Offset(r, r)
+    drawPixelArt(O_ART, tl + Offset(px * 0.7f, px * 0.7f), px, mapOf('#' to Color.Black), alpha * 0.5f)
+    drawPixelArt(O_ART, tl, px, mapOf('#' to Neon.Pink), alpha)
 }
 
 /** Anteprima animata per il menu: i segni compaiono uno alla volta. */
@@ -280,8 +316,9 @@ private fun TutorialArt(moves: IntArray) {
                 if (board[i] == 1) drawX(c, cell * 0.26f, 1f) else if (board[i] == 2) drawO(c, cell * 0.26f, 1f)
             }
             Tris.winLine(board)?.let { l ->
-                drawLine(Neon.Yellow, Offset((l[0] % 3 + 0.5f) * cell, (l[0] / 3 + 0.5f) * cell),
-                    Offset((l[2] % 3 + 0.5f) * cell, (l[2] / 3 + 0.5f) * cell), cell * 0.05f, StrokeCap.Round)
+                val from = Offset((l[0] % 3 + 0.5f) * cell, (l[0] / 3 + 0.5f) * cell)
+                val to = Offset((l[2] % 3 + 0.5f) * cell, (l[2] / 3 + 0.5f) * cell)
+                for (k in 0..20) drawRect(Neon.Yellow, from + (to - from) * (k / 20f) - Offset(cell * 0.04f, cell * 0.04f), Size(cell * 0.08f, cell * 0.08f))
             }
         }
     }

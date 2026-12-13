@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,10 +51,7 @@ fun TutorialOverlay(
     var page by remember { mutableIntStateOf(0) }
     LaunchedEffect(visible) { if (visible) page = 0 }
     OverlayPanel(visible, accent) {
-        Text(
-            "COME SI GIOCA · $gameTitle",
-            color = Neon.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
-        )
+        PixelText("COME SI GIOCA · $gameTitle", Neon.TextDim, 10.sp, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, shadow = null, autoFit = true)
         AnimatedContent(
             targetState = page,
             transitionSpec = {
@@ -65,26 +63,30 @@ fun TutorialOverlay(
         ) { i ->
             val p = pages[i]
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Il disegno animato sta in un piccolo monitor incassato.
                 Box(
                     Modifier
-                        .size(170.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Neon.Bg0.copy(alpha = 0.7f)),
+                        .size(176.dp)
+                        .recessed(18.dp)
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Neon.Bg0),
                     contentAlignment = Alignment.Center,
                 ) { p.art() }
-                NeonText(p.title, accent, 22.sp, textAlign = TextAlign.Center, glow = 16f, letterSpacing = 1.sp)
+                PixelText(p.title, accent, 20.sp, Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 Text(
                     p.text,
                     color = Neon.Text, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.height(86.dp),
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.height(90.dp),
                 )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             pages.indices.forEach { i ->
-                val w by animateDpAsState(if (i == page) 22.dp else 8.dp, label = "dot")
+                val w by animateDpAsState(if (i == page) 24.dp else 8.dp, label = "dot")
                 Box(
-                    Modifier.height(8.dp).width(w).clip(CircleShape)
+                    Modifier.height(8.dp).width(w)
                         .background(if (i == page) accent else Neon.TextDim.copy(alpha = 0.4f)),
                 )
             }

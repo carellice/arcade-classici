@@ -49,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +63,7 @@ import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.LivesBox
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.PixelText
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.ResultPanel
 import com.giochiclassici.arcade.ui.StatBox
@@ -190,7 +192,7 @@ private fun ActivePowers(game: InvadersGame, modifier: Modifier) {
 
 @Composable
 private fun PowerLabel(text: String, color: Color) =
-    Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+    PixelText(text, color, 11.sp)
 
 /** Cache delle bitmap degli sprite, rigenerata quando cambia la scala. */
 private class InvadersCache {

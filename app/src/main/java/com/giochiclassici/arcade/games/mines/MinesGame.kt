@@ -18,6 +18,10 @@ import com.giochiclassici.arcade.audio.Audio
 import com.giochiclassici.arcade.audio.Sfx
 import com.giochiclassici.arcade.core.Haptics
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.drawPixelArt
+import androidx.compose.ui.graphics.lerp
+import kotlin.math.max
+import kotlin.math.roundToInt
 import com.giochiclassici.arcade.ui.ParticleSystem
 import com.giochiclassici.arcade.ui.glowCircle
 import kotlin.math.PI
@@ -254,79 +258,81 @@ val NumberColors = listOf(
     Neon.Orange, Neon.Teal, Neon.Yellow, Color.White,
 )
 
-private val TileTop = Color(0xFF5141B5)
-private val TileBottom = Color(0xFF2B2274)
-private val TileSide = Color(0xFF120C3A)
+private val TileFace = Color(0xFF3B3552)
+private val TileLight = Color(0xFF7C74A6)
+private val TileDark = Color(0xFF17131F)
 
-/** Casella coperta: un piccolo tasto in rilievo. */
+/** Casella coperta: un tasto a pixel con smusso chiaro in alto a sinistra e scuro in basso a destra. */
 fun DrawScope.drawHiddenTile(topLeft: Offset, cell: Float, highlight: Float = 0f) {
-    val g = cell * 0.05f
-    val w = cell - 2 * g
-    val d = cell * 0.09f
-    val fh = w - d
-    val tl = topLeft + Offset(g, g)
-    val r = CornerRadius(cell * 0.18f)
-    drawRoundRect(Color.Black, tl + Offset(0f, d + cell * 0.025f), Size(w, fh), r, alpha = 0.35f)
-    drawRoundRect(TileSide, tl + Offset(0f, d), Size(w, fh), r)
-    drawRoundRect(Brush.verticalGradient(listOf(TileTop, TileBottom), tl.y, tl.y + fh), tl, Size(w, fh), r)
-    val i = cell * 0.04f
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0f)), tl.y + i, tl.y + fh * 0.5f),
-        tl + Offset(i, i), Size(w - 2 * i, fh * 0.46f), CornerRadius(cell * 0.14f),
-    )
-    drawRoundRect(Neon.Cyan, tl, Size(w, fh), r, alpha = 0.22f + highlight * 0.5f, style = Stroke(cell * 0.025f))
+    val b = max(1f, (cell * 0.1f).roundToInt().toFloat())
+    drawRect(TileDark, topLeft, Size(cell, cell))
+    drawRect(TileLight, topLeft, Size(cell - b, cell - b))
+    drawRect(lerp(TileFace, Neon.Pink, highlight * 0.6f), topLeft + Offset(b, b), Size(cell - 2 * b, cell - 2 * b))
+    // Puntino di luce nell'angolo
+    drawRect(Color.White.copy(alpha = 0.35f), topLeft + Offset(b * 1.5f, b * 1.5f), Size(b, b))
 }
 
-/** Casella scoperta: incavata, con un piccolo "pop" quando appare. */
+/** Casella scoperta: piatta e scura; si "accende" un attimo quando appare. */
 fun DrawScope.drawRevealedTile(topLeft: Offset, cell: Float, anim: Float, danger: Boolean = false) {
-    val g = cell * 0.05f
-    val scale = 0.7f + 0.3f * com.giochiclassici.arcade.ui.easeOutBack(anim)
-    val s = (cell - 2 * g) * scale
-    val c = topLeft + Offset(cell / 2, cell / 2)
-    val tl = c - Offset(s / 2, s / 2)
-    val r = CornerRadius(cell * 0.16f)
-    drawRoundRect(if (danger) Color(0xFF7A0F2A) else Color(0xFF0D0A27), tl, Size(s, s), r)
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), tl.y, tl.y + s * 0.35f),
-        tl, Size(s, s * 0.35f), r,
-    )
-    drawRoundRect(Color.White, tl, Size(s, s), r, alpha = 0.07f, style = Stroke(cell * 0.02f))
-    if (anim < 1f) drawRoundRect(Neon.Cyan, tl, Size(s, s), r, alpha = (1f - anim) * 0.45f)
+    val b = max(1f, (cell * 0.05f).roundToInt().toFloat())
+    drawRect(Color(0xFF0B0A12), topLeft, Size(cell, cell))
+    drawRect(if (danger) Color(0xFF8A1020) else Color(0xFF14121D), topLeft + Offset(b, b), Size(cell - b, cell - b))
+    if (anim < 1f) drawRect(Neon.Cyan, topLeft, Size(cell, cell), alpha = (1f - anim) * 0.4f)
 }
 
+private val FLAG_A = listOf(
+    "..##....",
+    "..####..",
+    "..######",
+    "..####..",
+    "..##....",
+    "..W.....",
+    "..W.....",
+    ".WWWW...",
+)
+private val FLAG_B = listOf(
+    "..###...",
+    "..#####.",
+    "..#####.",
+    "..###...",
+    "..#.....",
+    "..W.....",
+    "..W.....",
+    ".WWWW...",
+)
+
+/** Bandierina a pixel che sventola a due fotogrammi. */
 fun DrawScope.drawFlag(center: Offset, cell: Float, time: Float) {
-    val h = cell * 0.56f
-    val base = center + Offset(-cell * 0.1f, h / 2)
-    val top = base - Offset(0f, h)
-    drawLine(Neon.Text, base, top, cell * 0.06f, StrokeCap.Round)
-    drawLine(Neon.Text, base + Offset(-cell * 0.16f, 0f), base + Offset(cell * 0.2f, 0f), cell * 0.06f, StrokeCap.Round)
-    val wave = sin(time * 6f) * cell * 0.04f
-    val p = Path().apply {
-        moveTo(top.x, top.y)
-        quadraticTo(top.x + cell * 0.2f, top.y + cell * 0.06f + wave, top.x + cell * 0.38f, top.y + cell * 0.14f + wave)
-        quadraticTo(top.x + cell * 0.2f, top.y + cell * 0.22f - wave, top.x, top.y + cell * 0.3f)
-        close()
-    }
-    drawCircle(
-        Brush.radialGradient(listOf(Neon.Pink.copy(alpha = 0.45f), Color.Transparent), top + Offset(cell * 0.15f, cell * 0.15f), cell * 0.45f),
-        cell * 0.45f, top + Offset(cell * 0.15f, cell * 0.15f),
-    )
-    drawPath(p, Neon.Pink)
+    val px = cell * 0.09f
+    val art = if ((time * 3f).toInt() % 2 == 0) FLAG_A else FLAG_B
+    drawPixelArt(art, center - Offset(px * 4f, px * 4f), px, mapOf('#' to Neon.Pink, 'W' to Neon.Text))
 }
 
+private val MINE = listOf(
+    "....#....",
+    ".#.###.#.",
+    "..#####..",
+    ".##W####.",
+    "####R####",
+    ".#######.",
+    "..#####..",
+    ".#.###.#.",
+    "....#....",
+)
+
+/** Mina a pixel con la spia rossa che lampeggia. */
 fun DrawScope.drawMine(center: Offset, cell: Float, time: Float) {
-    val r = cell * 0.22f
-    for (k in 0 until 8) {
-        val a = k * PI.toFloat() / 4f
-        drawLine(Color(0xFF2A2440), center, center + Offset(cos(a), sin(a)) * (r * 1.55f), cell * 0.07f, StrokeCap.Round)
-    }
-    glowCircle(Color(0xFF2A2440), center, r, cell * 0.35f, 0f)
-    drawCircle(Neon.Red, r * 0.35f, center, alpha = 0.6f + 0.4f * sin(time * 10f))
-    drawCircle(Color.White, r * 0.22f, center + Offset(-r * 0.4f, -r * 0.4f), alpha = 0.6f)
+    val px = cell * 0.08f
+    val on = sin(time * 10f) > 0f
+    drawPixelArt(MINE, center - Offset(px * 4.5f, px * 4.5f), px, mapOf('#' to Color(0xFF0A0910), 'W' to Color.White, 'R' to if (on) Neon.Red else Color(0xFF5A1018)))
 }
 
+/** Croce a pixel sulle bandierine sbagliate. */
 fun DrawScope.drawCross(center: Offset, cell: Float) {
-    val r = cell * 0.3f
-    drawLine(Neon.Red, center - Offset(r, r), center + Offset(r, r), cell * 0.08f, StrokeCap.Round)
-    drawLine(Neon.Red, center + Offset(r, -r), center + Offset(-r, r), cell * 0.08f, StrokeCap.Round)
+    val px = cell * 0.08f
+    val o = center - Offset(px * 3.5f, px * 3.5f)
+    for (i in 0 until 7) {
+        drawRect(Neon.Red, o + Offset(i * px, i * px), Size(px, px))
+        drawRect(Neon.Red, o + Offset((6 - i) * px, i * px), Size(px, px))
+    }
 }

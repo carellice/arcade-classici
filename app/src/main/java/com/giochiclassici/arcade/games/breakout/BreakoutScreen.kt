@@ -61,6 +61,7 @@ import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.LivesBox
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.drawPixelText
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.ResultPanel
 import com.giochiclassici.arcade.ui.StatBox
@@ -197,19 +198,13 @@ private fun ActivePowers(game: BreakoutGame, modifier: Modifier) {
             Triple("FUOCO", game.fireT, Neon.Orange),
         )
         for ((label, t, c) in list) {
-            if (t > 0f) Text("$label ${t.toInt() + 1}s", color = c, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            if (t > 0f) com.giochiclassici.arcade.ui.PixelText("$label ${t.toInt() + 1}S", c, 11.sp)
         }
     }
 }
 
 @Composable
 private fun BreakoutBoard(game: BreakoutGame) {
-    val measurer = rememberTextMeasurer()
-    val labels = remember {
-        PowerType.entries.associateWith {
-            measurer.measure(it.label, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Black, color = Neon.Bg0))
-        }
-    }
     val scaleRef = remember { floatArrayOf(1f) }
     Canvas(
         Modifier
@@ -241,23 +236,30 @@ private fun BreakoutBoard(game: BreakoutGame) {
         val sy = if (shake > 0f) (Random.nextFloat() - 0.5f) * shake else 0f
         translate(sx * s, sy * s) {
             scale(s, s, pivot = Offset.Zero) {
-                // Bordi del campo
-                drawRect(
-                    Brush.horizontalGradient(listOf(Neon.Pink.copy(alpha = 0.35f), Color.Transparent), 0f, 18f),
-                    Offset.Zero, Size(18f, game.worldH),
-                )
-                drawRect(
-                    Brush.horizontalGradient(listOf(Color.Transparent, Neon.Pink.copy(alpha = 0.35f)), game.W - 18f, game.W),
-                    Offset(game.W - 18f, 0f), Size(18f, game.worldH),
-                )
-                drawLine(Neon.Pink, Offset(2f, 0f), Offset(2f, game.worldH), 3f, alpha = 0.8f)
-                drawLine(Neon.Pink, Offset(game.W - 2f, 0f), Offset(game.W - 2f, game.worldH), 3f, alpha = 0.8f)
-                drawLine(Neon.Pink, Offset(0f, 2f), Offset(game.W, 2f), 3f, alpha = 0.8f)
-                // Zona pericolo
-                drawRect(
-                    Brush.verticalGradient(listOf(Color.Transparent, Neon.Red.copy(alpha = 0.18f)), game.worldH - 60f, game.worldH),
-                    Offset(0f, game.worldH - 60f), Size(game.W, 60f),
-                )
+                // Bordi del campo: muretti di blocchi a pixel
+                val bw = 12f
+                var yy = 0f
+                var k = 0
+                while (yy < game.worldH) {
+                    val c = if (k % 2 == 0) Color(0xFF6B2A55) else Color(0xFF4A1C3B)
+                    drawRect(c, Offset(0f, yy), Size(bw, 24f))
+                    drawRect(c, Offset(game.W - bw, yy), Size(bw, 24f))
+                    drawRect(Neon.Pink.copy(alpha = 0.5f), Offset(0f, yy), Size(bw, 3f))
+                    drawRect(Neon.Pink.copy(alpha = 0.5f), Offset(game.W - bw, yy), Size(bw, 3f))
+                    yy += 24f; k++
+                }
+                var xx = 0f
+                k = 0
+                while (xx < game.W) {
+                    drawRect(if (k % 2 == 0) Color(0xFF6B2A55) else Color(0xFF4A1C3B), Offset(xx, 0f), Size(24f, bw))
+                    xx += 24f; k++
+                }
+                // Zona pericolo: righe rosse tratteggiate in fondo
+                var dx = 0f
+                while (dx < game.W) {
+                    drawRect(Neon.Red, Offset(dx, game.worldH - 6f), Size(16f, 4f), alpha = 0.35f)
+                    dx += 28f
+                }
 
                 for (br in game.bricks) {
                     if (!br.alive) continue
@@ -276,8 +278,7 @@ private fun BreakoutBoard(game: BreakoutGame) {
                 game.particles.draw(this)
             }
             for (pu in game.powerUps) {
-                val l = labels.getValue(pu.type)
-                drawText(l, topLeft = Offset(pu.x * s - l.size.width / 2f, pu.y * s - l.size.height / 2f))
+                drawPixelText(pu.type.label, Offset(pu.x * s, pu.y * s), 2.dp.toPx(), Neon.Bezel, null)
             }
         }
     }
