@@ -23,6 +23,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.giochiclassici.arcade.core.Services
 import com.giochiclassici.arcade.menu.GameDetailScreen
 import com.giochiclassici.arcade.ui.CrtOverlay
+import com.giochiclassici.arcade.ui.Look
+import com.giochiclassici.arcade.ui.Motion
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.giochiclassici.arcade.ui.easeOutCubic
 import com.giochiclassici.arcade.audio.Audio
 import com.giochiclassici.arcade.audio.Songs
@@ -52,6 +56,9 @@ fun ArcadeApp() {
     // Il gioco in primo piano nel carosello: ci si torna uscendo da un gioco.
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    // Misuratore condiviso per i testi scritti nei Canvas nello stile Dueffe
+    Look.measurer = rememberTextMeasurer(cacheSize = 64)
+    val dueffe = Look.dueffe
     LaunchedEffect(Unit) { Updater.checkOnStartup(scope) }
     LaunchedEffect(route) {
         Audio.music(
@@ -70,10 +77,16 @@ fun ArcadeApp() {
             }
         )
     }
-    Box(Modifier.fillMaxSize().background(Neon.Bezel)) {
+    Box(Modifier.fillMaxSize().background(Neon.Bg0)) {
         AnimatedContent(
             targetState = route,
-            transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(260)) },
+            transitionSpec = {
+                if (dueffe) {
+                    // Dueffe: la pagina entra scorrendo dell'8% e appare (460ms, curva Reveal)
+                    (fadeIn(tween(460, easing = Motion.Reveal)) + slideInHorizontally(tween(460, easing = Motion.Reveal)) { it / 12 }) togetherWith
+                        fadeOut(tween(200))
+                } else fadeIn(tween(120)) togetherWith fadeOut(tween(260))
+            },
             label = "screen",
         ) { r ->
             // Cambio schermata come un monitor che si spegne e si riaccende.
@@ -83,6 +96,7 @@ fun ArcadeApp() {
             ) { if (it == EnterExitState.Visible) 1f else 0f }
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
+                    if (dueffe) return@graphicsLayer
                     val a = (p / 0.4f).coerceIn(0f, 1f)
                     val b = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
                     scaleX = 0.3f + 0.7f * easeOutCubic(a)
@@ -90,7 +104,7 @@ fun ArcadeApp() {
                 }.drawWithContent {
                     drawContent()
                     // Lampo bianco dell'accensione
-                    val flash = (1f - p) * 0.9f
+                    val flash = if (dueffe) 0f else (1f - p) * 0.9f
                     if (flash > 0.01f) drawRect(Neon.Cream, alpha = flash)
                 },
             ) {
@@ -119,6 +133,6 @@ fun ArcadeApp() {
                 }
             }
         }
-        if (Services.prefs.crt) CrtOverlay()
+        if (Services.prefs.crt && !dueffe) CrtOverlay()
     }
 }

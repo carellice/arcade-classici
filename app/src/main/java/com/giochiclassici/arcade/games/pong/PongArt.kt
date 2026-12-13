@@ -1,6 +1,7 @@
 package com.giochiclassici.arcade.games.pong
 
 import androidx.compose.ui.geometry.CornerRadius
+import com.giochiclassici.arcade.ui.Look
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -13,6 +14,7 @@ import kotlin.math.sin
 
 /** Racchetta a pixel: blocco pieno con ombra netta e filo di luce. */
 fun DrawScope.drawPongPaddle(x: Float, y: Float, width: Float, height: Float, color: Color) {
+    if (Look.dueffe) return drawPongPaddleSmooth(x, y, width, height, color)
     val top = Offset(x - width / 2, y - height / 2)
     val u = width / 4f
     drawRect(Color.Black.copy(alpha = 0.5f), top + Offset(u, u * 1.5f), Size(width, height))
@@ -23,6 +25,7 @@ fun DrawScope.drawPongPaddle(x: Float, y: Float, width: Float, height: Float, co
 
 /** Pallina quadrata come nell'originale, con scia di quadratini. */
 fun DrawScope.drawPongBall(center: Offset, radius: Float, trail: List<PongPoint> = emptyList()) {
+    if (Look.dueffe) return drawPongBallSmooth(center, radius, trail)
     trail.forEachIndexed { i, p ->
         val t = (i + 1f) / (trail.size + 1f)
         drawRect(Neon.Yellow.copy(alpha = t * 0.3f), Offset(p.x - radius * t, p.y - radius * t), Size(radius * 2 * t, radius * 2 * t))
@@ -35,6 +38,7 @@ fun DrawScope.drawPongBall(center: Offset, radius: Float, trail: List<PongPoint>
 
 /** Stessa miniatura animata nel menu e nella scelta della modalità. */
 fun DrawScope.drawPongPreview(time: Float) {
+    if (Look.dueffe) return drawPongPreviewSmooth(time)
     val w = size.width
     val h = size.height
     for (i in 0..8) drawRect(Neon.TextDim.copy(alpha = 0.35f), Offset(w / 2 - w * 0.012f, h * i / 9), Size(w * 0.024f, h * 0.5f / 9))
@@ -46,6 +50,7 @@ fun DrawScope.drawPongPreview(time: Float) {
 }
 
 fun DrawScope.drawPongArena(game: PongGame) {
+    if (Look.dueffe) return drawPongArenaSmooth(game)
     val w = PongGame.WIDTH
     val h = PongGame.HEIGHT
     // Campo nero, rete a quadratini e muri a blocchi: come il cabinato originale

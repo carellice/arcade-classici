@@ -17,14 +17,17 @@ import kotlin.math.pow
 enum class BlPhase { READY, PLAYING, PAUSED, OVER }
 
 /** I sette pezzi: celle nella rotazione iniziale, dentro un riquadro size×size. */
-enum class Piece(val color: Color, val size: Int, val cells: List<Pair<Int, Int>>) {
-    I(Neon.Cyan, 4, listOf(0 to 1, 1 to 1, 2 to 1, 3 to 1)),
-    O(Neon.Yellow, 2, listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1)),
-    T(Neon.Purple, 3, listOf(1 to 0, 0 to 1, 1 to 1, 2 to 1)),
-    S(Neon.Green, 3, listOf(1 to 0, 2 to 0, 0 to 1, 1 to 1)),
-    Z(Neon.Red, 3, listOf(0 to 0, 1 to 0, 1 to 1, 2 to 1)),
-    J(Neon.Teal, 3, listOf(0 to 0, 0 to 1, 1 to 1, 2 to 1)),
-    L(Neon.Orange, 3, listOf(2 to 0, 0 to 1, 1 to 1, 2 to 1));
+enum class Piece(private val tint: () -> Color, val size: Int, val cells: List<Pair<Int, Int>>) {
+    I({ Neon.Cyan }, 4, listOf(0 to 1, 1 to 1, 2 to 1, 3 to 1)),
+    O({ Neon.Yellow }, 2, listOf(0 to 0, 1 to 0, 0 to 1, 1 to 1)),
+    T({ Neon.Purple }, 3, listOf(1 to 0, 0 to 1, 1 to 1, 2 to 1)),
+    S({ Neon.Green }, 3, listOf(1 to 0, 2 to 0, 0 to 1, 1 to 1)),
+    Z({ Neon.Red }, 3, listOf(0 to 0, 1 to 0, 1 to 1, 2 to 1)),
+    J({ Neon.Teal }, 3, listOf(0 to 0, 0 to 1, 1 to 1, 2 to 1)),
+    L({ Neon.Orange }, 3, listOf(2 to 0, 0 to 1, 1 to 1, 2 to 1));
+
+    /** Il colore segue lo stile grafico scelto. */
+    val color: Color get() = tint()
 
     /** Celle (x, y) per la rotazione r (0..3, in senso orario). */
     fun shape(r: Int): List<Pair<Int, Int>> {

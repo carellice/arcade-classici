@@ -21,10 +21,13 @@ import kotlin.random.Random
 
 enum class IPhase { READY, PLAYING, PAUSED, WAVE_CLEAR, OVER }
 
-enum class IPower(val label: String, val color: Color, val title: String) {
-    TRIPLE("T", Neon.Cyan, "TRIPLO!"),
-    RAPID("R", Neon.Orange, "RAFFICA!"),
-    SHIELD("S", Neon.Green, "SCUDO!"),
+enum class IPower(val label: String, private val tint: () -> Color, val title: String) {
+    TRIPLE("T", { Neon.Cyan }, "TRIPLO!"),
+    RAPID("R", { Neon.Orange }, "RAFFICA!"),
+    SHIELD("S", { Neon.Green }, "SCUDO!");
+
+    /** Il colore segue lo stile grafico scelto. */
+    val color: Color get() = tint()
 }
 
 class Shot(var x: Float, var y: Float, val vx: Float, val vy: Float, val enemy: Boolean) {

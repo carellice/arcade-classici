@@ -20,6 +20,9 @@ object Services {
     lateinit var prefs: Prefs
         private set
 
+    /** Vero dopo init(): i colori lo controllano perché possono essere letti prima. */
+    val ready get() = ::prefs.isInitialized
+
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         prefs = Prefs(context)
@@ -43,6 +46,15 @@ class Prefs(context: Context) {
     /** Righe di scansione da monitor CRT sopra a tutta l'app. */
     var crt by mutableStateOf(sp.getBoolean("crt", true))
         private set
+
+    /** Stile grafico dell'app: "retro" (cabinato a pixel) o "dueffe" (design system Dueffe). */
+    var style by mutableStateOf(sp.getString("style", "retro") ?: "retro")
+        private set
+
+    fun chooseStyle(value: String) {
+        style = value
+        sp.edit { putString("style", value) }
+    }
 
     fun toggleCrt() {
         crt = !crt

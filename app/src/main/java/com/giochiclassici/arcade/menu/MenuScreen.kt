@@ -24,6 +24,7 @@ import com.giochiclassici.arcade.ui.ArcadeBackground
 import com.giochiclassici.arcade.ui.BlinkPixelText
 import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.PixelText
+import com.giochiclassici.arcade.ui.Look
 import com.giochiclassici.arcade.ui.drawPixelArt
 import com.giochiclassici.arcade.ui.drawPixelText
 import com.giochiclassici.arcade.ui.pixelRectPath
@@ -127,25 +128,29 @@ import com.giochiclassici.arcade.ui.rememberTime
 import kotlin.math.abs
 import kotlin.math.sin
 
-enum class GameId(val title: String, val tagline: String, val color: Color, val about: String) {
-    SNAKE("SNAKE", "Scorri, mangia, cresci", Neon.Green,
+enum class GameId(val title: String, val tagline: String, private val tint: () -> Color, val about: String) {
+    SNAKE("SNAKE", "Scorri, mangia, cresci", { Neon.Green },
         "Guida il serpente con uno swipe: ogni frutto lo allunga e fa salire i punti. Ogni tanto compare una stella bonus che vale di più, ma dura poco. Non mordere la tua coda!"),
-    MINES("CAMPO MINATO", "Logica esplosiva", Neon.Cyan,
+    MINES("CAMPO MINATO", "Logica esplosiva", { Neon.Cyan },
         "Scopri tutte le caselle senza far saltare una mina. Ogni numero dice quante mine toccano la casella: ragiona, pianta le bandierine e batti il tuo tempo."),
-    BREAKOUT("BREAKOUT", "Distruggi ogni mattone", Neon.Pink,
+    BREAKOUT("BREAKOUT", "Distruggi ogni mattone", { Neon.Pink },
         "Muovi la racchetta e fai rimbalzare la pallina contro il muro di mattoni. Sgombra lo schermo per passare al livello successivo."),
-    INVADERS("INVASORI", "Difendi la Terra dagli alieni", Neon.Purple,
+    INVADERS("INVASORI", "Difendi la Terra dagli alieni", { Neon.Purple },
         "Le ondate aliene scendono verso di te. Spostati, spara e riparati dietro le difese: ogni ondata arriva più veloce della precedente."),
-    BLOCKS("BLOCCHI", "Incastra i pezzi, cancella le righe", Neon.Orange,
+    BLOCKS("BLOCCHI", "Incastra i pezzi, cancella le righe", { Neon.Orange },
         "I pezzi cadono uno dopo l'altro: ruotali e incastrali per completare righe intere. Più righe cancelli insieme, più punti fai."),
-    PONG("PONG", "Il duello originale · 1v1 o 1vCPU", Neon.Teal,
+    PONG("PONG", "Il duello originale · 1v1 o 1vCPU", { Neon.Teal },
         "Due racchette e una pallina. Sfida un amico sullo stesso telefono oppure la CPU, scegliendo tra tre difficoltà."),
-    SUDOKU("SUDOKU", "Nove numeri, una sola soluzione", Neon.Yellow,
+    SUDOKU("SUDOKU", "Nove numeri, una sola soluzione", { Neon.Yellow },
         "Riempi la griglia: ogni riga, colonna e riquadro contiene i numeri da 1 a 9 una sola volta. Tre difficoltà e un tempo da battere."),
-    TRIS("TRIS", "Tre in fila · 1v1 o 1vCPU", Neon.Purple,
+    TRIS("TRIS", "Tre in fila · 1v1 o 1vCPU", { Neon.Purple },
         "Metti tre simboli in fila per vincere. Gioca contro un amico o contro la CPU, scegliendo quanto deve essere furba."),
-    FLIPPER("FLIPPER", "Livelli, multiball e palline extra", Neon.Red,
+    FLIPPER("FLIPPER", "Livelli, multiball e palline extra", { Neon.Red },
         "Carica la molla, lancia la pallina e tienila in gioco con le alette tra bumper, fionde e bersagli. Livelli, multiball e palline extra."),
+    ;
+
+    /** Colore del gioco: segue lo stile grafico scelto. */
+    val color: Color get() = tint()
 }
 
 /** Tutti i record salvati di un gioco, come coppie etichetta → valore. */
@@ -165,13 +170,14 @@ fun gameRecords(g: GameId): List<Pair<String, String>> {
 }
 
 /** Una riga sola da mettere sul cabinato. */
-private fun recordLine(g: GameId): String = when (g) {
+internal fun recordLine(g: GameId): String = when (g) {
     GameId.PONG, GameId.TRIS -> "1V1 LOCALE · CPU"
     else -> gameRecords(g).lastOrNull()?.let { (l, v) -> if (l == "Record") "RECORD $v" else "RECORD ${l.uppercase()} $v" } ?: "NUOVO!"
 }
 
 @Composable
 fun MenuScreen(initial: String?, onSelect: (GameId) -> Unit, onOpen: (GameId) -> Unit, onSettings: () -> Unit) {
+    if (Look.dueffe) { DueffeMenu(onOpen, onSettings); return }
     val prefs = Services.prefs
     // Ordine salvato; i giochi nuovi (o mai spostati) finiscono in fondo.
     val order = remember {
@@ -471,6 +477,7 @@ private fun CartridgeStrip(order: MutableList<GameId>, current: Int, onPick: (In
 /** Scheda di un gioco: anteprima grande, descrizione, record e il pulsante per giocare. */
 @Composable
 fun GameDetailScreen(game: GameId, onPlay: () -> Unit, onBack: () -> Unit) {
+    if (Look.dueffe) { DueffeDetail(game, onPlay, onBack); return }
     BackHandler { onBack() }
     val records = remember { gameRecords(game) }
     Box(Modifier.fillMaxSize()) {
@@ -559,7 +566,7 @@ private fun Stagger(index: Int, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun GamePreview(game: GameId) {
+internal fun GamePreview(game: GameId) {
     val time by rememberTime()
     Canvas(Modifier.fillMaxSize().padding(8.dp)) {
         val t = time

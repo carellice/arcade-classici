@@ -46,6 +46,7 @@ import com.giochiclassici.arcade.ui.GameBackground
 import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.Look
 import com.giochiclassici.arcade.ui.PixelText
 import com.giochiclassici.arcade.ui.NeonButton
 import com.giochiclassici.arcade.ui.NeonText
@@ -147,7 +148,7 @@ fun PongScreen(onExit: () -> Unit) {
                     if (game.mode == PongMode.CPU) "Trascina su e giù per muovere la racchetta\nTastiera: W / S oppure ↑ / ↓"
                     else "G1: metà sinistra · G2: metà destra\nTrascinate su e giù · Tastiera: W / S e ↑ / ↓",
                     Modifier.fillMaxWidth().padding(12.dp), color = Neon.TextDim, fontSize = 12.sp,
-                    textAlign = TextAlign.Center, lineHeight = 19.sp, fontFamily = FontFamily.Monospace,
+                    textAlign = TextAlign.Center, lineHeight = 19.sp, fontFamily = if (Look.dueffe) com.giochiclassici.arcade.ui.BodyFont else FontFamily.Monospace,
                 )
             }
 
@@ -171,7 +172,7 @@ fun PongScreen(onExit: () -> Unit) {
                 Text(
                     if (mode == PongMode.CPU) "Tu a sinistra, CPU a destra.\nTrascina su e giù: il primo a 11 vince!"
                     else "Due giocatori sullo stesso schermo.\nOgnuno trascina nella propria metà. Si vince a 11!",
-                    color = Neon.Text, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp, fontFamily = FontFamily.Monospace,
+                    color = Neon.Text, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp, fontFamily = if (Look.dueffe) com.giochiclassici.arcade.ui.BodyFont else FontFamily.Monospace,
                 )
                 NeonButton("Inizia partita", Neon.Teal, Modifier.fillMaxWidth(), filled = true, onClick = start)
                 NeonButton("Menu", Neon.TextDim, Modifier.fillMaxWidth(), onClick = onExit)

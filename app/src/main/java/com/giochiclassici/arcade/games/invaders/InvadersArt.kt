@@ -22,7 +22,10 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /** Sprite in pixel-art: ogni carattere diverso da '.' è un "voxel" del colore indicato in [palette]. */
-class Sprite(val frames: List<List<String>>, val palette: Map<Char, Color>, val main: Color) {
+class Sprite(val frames: List<List<String>>, private val paletteOf: () -> Map<Char, Color>, private val mainOf: () -> Color) {
+    /** Colori letti al momento: seguono lo stile grafico scelto. */
+    val palette get() = paletteOf()
+    val main get() = mainOf()
     val w = frames[0][0].length
     val h = frames[0].size
 }
@@ -52,7 +55,7 @@ val ALIEN_A = Sprite(
             ".X.X.X.X.",
         ),
     ),
-    mapOf('X' to Neon.Pink, 'o' to EYE), Neon.Pink,
+    { mapOf('X' to Neon.Pink, 'o' to EYE) }, { Neon.Pink },
 )
 
 val ALIEN_B = Sprite(
@@ -78,7 +81,7 @@ val ALIEN_B = Sprite(
             ".X.......X.",
         ),
     ),
-    mapOf('X' to Neon.Cyan, 'o' to EYE), Neon.Cyan,
+    { mapOf('X' to Neon.Cyan, 'o' to EYE) }, { Neon.Cyan },
 )
 
 val ALIEN_C = Sprite(
@@ -104,7 +107,7 @@ val ALIEN_C = Sprite(
             "..XX....XX..",
         ),
     ),
-    mapOf('X' to Neon.Green, 'o' to EYE), Neon.Green,
+    { mapOf('X' to Neon.Green, 'o' to EYE) }, { Neon.Green },
 )
 
 val SPRITES = listOf(ALIEN_A, ALIEN_B, ALIEN_C)
@@ -122,7 +125,7 @@ val SHIP = Sprite(
             "XX..XX.XX..XX",
         ),
     ),
-    mapOf('X' to Color(0xFFDDE3FF), 'c' to Neon.Cyan, 'r' to Neon.Pink), Neon.Cyan,
+    { mapOf('X' to Color(0xFFDDE3FF), 'c' to Neon.Cyan, 'r' to Neon.Pink) }, { Neon.Cyan },
 )
 
 val UFO = Sprite(
@@ -146,7 +149,7 @@ val UFO = Sprite(
             "...X........X...",
         ),
     ),
-    mapOf('X' to Neon.Red, 'y' to Neon.Yellow), Neon.Red,
+    { mapOf('X' to Neon.Red, 'y' to Neon.Yellow) }, { Neon.Red },
 )
 
 /** Disegna uno sprite a voxel 3D: alone, fianchi scuri, facce con gradiente. */
@@ -164,14 +167,15 @@ fun DrawScope.drawSprite(sp: Sprite, frame: Int, topLeft: Offset, p: Float, glow
     }
     val d = p * 0.3f
     val g = p * 0.05f
+    val palette = sp.palette
     for ((y, row) in rows.withIndex()) for ((x, ch) in row.withIndex()) {
         if (ch == '.') continue
-        val col = sp.palette[ch] ?: continue
+        val col = palette[ch] ?: continue
         drawRect(lerp(col, Color.Black, 0.55f), Offset(topLeft.x + x * p + g, topLeft.y + y * p + d), Size(p - 2 * g, p - g))
     }
     for ((y, row) in rows.withIndex()) for ((x, ch) in row.withIndex()) {
         if (ch == '.') continue
-        val col = sp.palette[ch] ?: continue
+        val col = palette[ch] ?: continue
         val x0 = topLeft.x + x * p + g
         val y0 = topLeft.y + y * p + g
         drawRect(

@@ -1,6 +1,7 @@
 package com.giochiclassici.arcade.games.blocks
 
 import androidx.activity.compose.BackHandler
+import com.giochiclassici.arcade.ui.Look
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -241,6 +242,7 @@ private fun DropButton(modifier: Modifier, onClick: () -> Unit) {
 
 /** Doppia freccia verso il basso che termina su una barra, in un quadrato di lato [s]. */
 fun DrawScope.drawDropIcon(color: Color, s: Float) {
+    if (Look.dueffe) return drawDropIconSmooth(color, s)
     drawPixelArt(
         listOf(
             "#.......#", ".#.....#.", "..#...#..", "...#.#...", "#...#...#",
@@ -263,6 +265,7 @@ fun DrawScope.drawPiecePreview(p: Piece, box: Float, offset: Offset = Offset.Zer
 
 /** Blocco a pixel: smusso chiaro in alto a sinistra, scuro in basso a destra, punto di luce. */
 fun DrawScope.drawBlock(tl: Offset, s: Float, color: Color, alpha: Float = 1f, flash: Float = 0f) {
+    if (Look.dueffe) return drawBlockSmooth(tl, s, color, alpha, flash)
     val u = s / 8f
     drawRect(lerp(color, Color.Black, 0.55f), tl, Size(s, s), alpha = alpha)
     drawRect(lerp(color, Color.White, 0.5f), tl, Size(s - u, s - u), alpha = alpha)
@@ -281,7 +284,13 @@ private fun BlocksBoard(game: BlocksGame, cell: Float) {
         val w = cell * game.cols
         val h = cell * game.rows
         translate(sx, sy) {
-            // Pozzo: fondo nero, puntini di griglia e cornice a mattoncini
+            if (Look.dueffe) {
+                // Pozzo: vetro scuro, griglia appena accennata e bordo oro sottile
+                drawRoundRect(Color(0xE6080705), Offset.Zero, Size(w, h), CornerRadius(cell * 0.3f))
+                for (c in 1 until game.cols) drawLine(Neon.Yellow, Offset(c * cell, 0f), Offset(c * cell, h), 1f, alpha = 0.06f)
+                for (r in 1 until game.rows) drawLine(Neon.Yellow, Offset(0f, r * cell), Offset(w, r * cell), 1f, alpha = 0.06f)
+                drawRoundRect(Neon.Yellow, Offset.Zero, Size(w, h), CornerRadius(cell * 0.3f), alpha = 0.35f, style = Stroke(2f))
+            } else {
             val u = cell / 8f
             drawRect(Neon.Bezel, Offset(-u * 2, -u * 2), Size(w + u * 4, h + u * 4))
             drawRect(Color(0xFF0B0A12), Offset.Zero, Size(w, h))
@@ -292,6 +301,7 @@ private fun BlocksBoard(game: BlocksGame, cell: Float) {
                 val c = if (k % 2 == 0) Color(0xFF6B3A12) else Color(0xFF8A4C18)
                 drawRect(c, Offset(-u * 2, k * cell / 2), Size(u * 2, cell / 2))
                 drawRect(c, Offset(w, k * cell / 2), Size(u * 2, cell / 2))
+            }
             }
 
             // Blocchi fermi
@@ -317,6 +327,14 @@ private fun BlocksBoard(game: BlocksGame, cell: Float) {
                 val gy = game.ghostY()
                 for ((x, y) in game.cells(y = gy)) {
                     if (y < 0) continue
+                    if (Look.dueffe) {
+                        val i = cell * 0.1f
+                        drawRoundRect(
+                            game.piece.color, Offset(x * cell + i, y * cell + i), Size(cell - 2 * i, cell - 2 * i),
+                            CornerRadius(cell * 0.14f), alpha = 0.45f, style = Stroke(2.5f),
+                        )
+                        continue
+                    }
                     // Ombra a puntini, come un retino
                     val q = cell / 4f
                     for (dy in 0 until 4) for (dx in 0 until 4) if ((dx + dy) % 2 == 0) {
@@ -352,7 +370,6 @@ private fun ReadyHint(modifier: Modifier) {
         0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a",
     )
     Column(modifier.graphicsLayer { alpha = a }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        NeonText("TOCCA PER", Neon.Text, 18.sp, textAlign = TextAlign.Center)
-        NeonText("INIZIARE", Neon.Text, 18.sp, textAlign = TextAlign.Center)
+        NeonText("TOCCA PER\nINIZIARE", Neon.Text, 18.sp, textAlign = TextAlign.Center)
     }
 }

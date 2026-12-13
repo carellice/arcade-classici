@@ -9,29 +9,34 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /**
- * Palette "cabinato": nero da sala giochi e colori a fosfori pieni, come su un monitor CRT.
+ * I colori dell'app. Cambiano con lo stile scelto nelle Opzioni:
+ * - retro: nero da sala giochi e colori a fosfori pieni, come su un monitor CRT;
+ * - dueffe: fondo quasi nero, superfici calde, avorio e oro, con tinte morbide per distinguere i pezzi dei giochi.
+ * Sono letti a ogni disegno, quindi il cambio di stile si vede subito ovunque.
  * (Il nome Neon resta per non toccare ogni gioco.)
  */
 object Neon {
-    val Bg0 = Color(0xFF0A0910)
-    val Bg1 = Color(0xFF15131D)
-    val Panel = Color(0xFF1B1924)
-    val PanelHi = Color(0xFF292636)
-    val Cyan = Color(0xFF3FD8F2)
-    val Pink = Color(0xFFFF4F9A)
-    val Yellow = Color(0xFFFFCB2F)
-    val Green = Color(0xFF4BE36B)
-    val Orange = Color(0xFFFF8A2A)
-    val Purple = Color(0xFFA07CFF)
-    val Red = Color(0xFFFF4343)
-    val Teal = Color(0xFF2FD4AE)
-    val Text = Color(0xFFF3EEDF)
-    val TextDim = Color(0xFF8F8A9E)
+    private fun pick(retro: Color, dueffe: Color) = if (Look.dueffe) dueffe else retro
+
+    val Bg0 get() = pick(Color(0xFF0A0910), DF.Bg)
+    val Bg1 get() = pick(Color(0xFF15131D), DF.BgElevated)
+    val Panel get() = pick(Color(0xFF1B1924), DF.Surface)
+    val PanelHi get() = pick(Color(0xFF292636), DF.SurfaceHigh)
+    val Cyan get() = pick(Color(0xFF3FD8F2), Color(0xFFA9DCE3))
+    val Pink get() = pick(Color(0xFFFF4F9A), DF.Error)
+    val Yellow get() = pick(Color(0xFFFFCB2F), DF.Primary)
+    val Green get() = pick(Color(0xFF4BE36B), DF.Success)
+    val Orange get() = pick(Color(0xFFFF8A2A), DF.PrimaryStrong)
+    val Purple get() = pick(Color(0xFFA07CFF), Color(0xFFCBB4F0))
+    val Red get() = pick(Color(0xFFFF4343), Color(0xFFFF7A66))
+    val Teal get() = pick(Color(0xFF2FD4AE), Color(0xFF93E2CC))
+    val Text get() = pick(Color(0xFFF3EEDF), DF.Text)
+    val TextDim get() = pick(Color(0xFF8F8A9E), DF.Muted)
 
     /** Cornice del monitor e plastica scura del cabinato. */
-    val Bezel = Color(0xFF050407)
-    val Plastic = Color(0xFF1F1C27)
-    val Cream = Color(0xFFFFF1C9)
+    val Bezel get() = pick(Color(0xFF050407), DF.Bg)
+    val Plastic get() = pick(Color(0xFF1F1C27), DF.Surface)
+    val Cream get() = pick(Color(0xFFFFF1C9), DF.Secondary)
 }
 
 /** Cerchio con alone luminoso. */
@@ -42,8 +47,8 @@ fun DrawScope.glowCircle(
     glow: Float = radius * 0.9f,
     intensity: Float = 0.32f,
 ) {
-    // Alone contenuto: un bagliore da fosfori, non un neon.
-    val g = glow * 0.6f
+    // Alone contenuto: un bagliore da fosfori, non un neon. In Dueffe solo un velo appena accennato.
+    val g = glow * (if (Look.dueffe) 0.35f else 0.6f)
     drawCircle(
         Brush.radialGradient(listOf(color.copy(alpha = intensity * 0.6f), Color.Transparent), center, radius + g),
         radius + g,

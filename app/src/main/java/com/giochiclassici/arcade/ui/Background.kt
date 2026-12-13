@@ -73,6 +73,7 @@ private fun DrawScope.vignette(strength: Float) {
 /** Sfondo del menu: la moquette cosmica di una sala giochi, al buio. */
 @Composable
 fun ArcadeBackground(modifier: Modifier = Modifier) {
+    if (Look.dueffe) { AuroraBackground(modifier); return }
     val time by rememberTime()
     val shapes = remember { carpet(11, 70) }
     Canvas(modifier.fillMaxSize()) {
@@ -85,6 +86,7 @@ fun ArcadeBackground(modifier: Modifier = Modifier) {
 /** Sfondo per le schermate di gioco: la stessa moquette, appena accennata nel colore del gioco. */
 @Composable
 fun GameBackground(accent: Color, modifier: Modifier = Modifier) {
+    if (Look.dueffe) { AuroraBackground(modifier, accent = accent, calm = true); return }
     val time by rememberTime()
     val shapes = remember(accent) {
         carpet(accent.hashCode(), 40).map { CarpetShape(it.x, it.y, it.kind, if (it.kind % 2 == 0) accent else it.color, it.size, it.rot, it.spin) }

@@ -63,6 +63,7 @@ import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.LivesBox
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.Look
 import com.giochiclassici.arcade.ui.PixelText
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.ResultPanel
@@ -257,7 +258,7 @@ private fun InvadersBoard(game: InvadersGame) {
         val t = game.clock
 
         // Spazio profondo con stelle in parallasse
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF05031A), Color(0xFF120836), Color(0xFF07041A))))
+        drawRect(Brush.verticalGradient(if (Look.dueffe) listOf(Color(0xFF050505), Color(0xFF16110A), Color(0xFF070605)) else listOf(Color(0xFF05031A), Color(0xFF120836), Color(0xFF07041A))))
         drawCircle(
             Brush.radialGradient(listOf(Neon.Purple.copy(alpha = 0.22f), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.15f), size.width * 0.7f),
             size.width * 0.7f, Offset(size.width * 0.85f, size.height * 0.15f),

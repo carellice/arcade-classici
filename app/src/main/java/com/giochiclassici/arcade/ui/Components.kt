@@ -12,7 +12,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -129,8 +133,15 @@ class Surface3D(
     val side: Color,
     val rim: Color,
     val glow: Color? = null,
+    /** Per lo stile Dueffe: che tipo di superficie è e il suo colore. */
+    val kind: Int = DARK,
+    val accent: Color = rim,
 ) {
     companion object {
+        const val SOLID = 1
+        const val DARK = 2
+        const val PANEL = 3
+
         /** Tasto colorato pieno (azione principale), come un pulsante da cabinato. */
         fun solid(c: Color) = Surface3D(
             faceTop = lerp(c, Color.White, 0.5f),
@@ -138,6 +149,8 @@ class Surface3D(
             side = lerp(c, Color.Black, 0.6f),
             rim = Neon.Bezel,
             glow = c,
+            kind = SOLID,
+            accent = c,
         )
 
         /** Tasto in plastica scura con bordo colorato (azione secondaria). */
@@ -146,6 +159,8 @@ class Surface3D(
             faceBottom = Neon.Plastic,
             side = Color(0xFF0B0A10),
             rim = accent.copy(alpha = 0.9f),
+            kind = DARK,
+            accent = accent,
         )
 
         /** Pannello / schermo grande. */
@@ -155,6 +170,8 @@ class Surface3D(
             side = lerp(Neon.Bezel, accent, 0.4f),
             rim = accent,
             glow = accent,
+            kind = PANEL,
+            accent = accent,
         )
     }
 }
@@ -206,6 +223,23 @@ fun Raised(
     onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (Look.dueffe) {
+        // Dueffe: niente spessore né ombre; gradienti, bordi sottili e pressione a molla.
+        val shape = RoundedCornerShape(corner.coerceIn(14.dp, 26.dp))
+        val face = when (surface.kind) {
+            Surface3D.SOLID -> Modifier.clip(shape).background(Brush.linearGradient(listOf(surface.accent, lerp(surface.accent, DF.PrimaryStrong, 0.35f))))
+            Surface3D.PANEL -> Modifier.dfCard(corner.coerceIn(20.dp, 26.dp))
+            else -> Modifier.clip(shape).background(DF.Surface).border(1.dp, DF.LineStrong, shape)
+        }
+        Box(
+            modifier
+                .then(if (onClick != null) Modifier.pressScale(0.95f, sound, onLongClick, onClick) else Modifier)
+                .then(face),
+            contentAlignment = Alignment.Center,
+            propagateMinConstraints = true,
+        ) { Box(contentAlignment = Alignment.Center, content = content) }
+        return
+    }
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) 1f else 0f, spring(stiffness = 1600f), label = "press3d")
@@ -238,7 +272,10 @@ fun Raised(
 }
 
 /** Superficie incavata (display dell'HUD, binari): vetro nero con ombra interna. */
-fun Modifier.recessed(corner: Dp = 18.dp): Modifier = drawBehind {
+fun Modifier.recessed(corner: Dp = 18.dp): Modifier = if (Look.dueffe) {
+    val shape = RoundedCornerShape(corner.coerceAtMost(22.dp))
+    clip(shape).background(DF.BgElevated).border(1.dp, DF.Line, shape)
+} else drawBehind {
     val st = stepFor(corner.toPx())
     val p = pixelRectPath(0f, 0f, size.width, size.height, st)
     drawPath(p, Color(0xFF060509))
@@ -292,6 +329,10 @@ fun NeonButton(
     filled: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (Look.dueffe) {
+        GoldButton(text, modifier, filled = filled, accent = if (color == Neon.TextDim) DF.Primary else color, onClick = onClick)
+        return
+    }
     Raised(
         if (filled) Surface3D.solid(color) else Surface3D.dark(color),
         modifier,
@@ -321,6 +362,10 @@ fun IconBtn(
     onClick: () -> Unit,
     icon: DrawScope.(Color) -> Unit,
 ) {
+    if (Look.dueffe) {
+        DfRoundButton(color, size, description, onClick, icon)
+        return
+    }
     val depth = 4.dp
     Raised(
         Surface3D.dark(color),
@@ -363,6 +408,21 @@ fun LivesBox(lives: Int, modifier: Modifier = Modifier) {
         PixelText("VITE", Neon.TextDim, 9.sp, shadow = null)
         Spacer(Modifier.height(3.dp))
         Canvas(Modifier.size(width = 32.dp, height = 28.dp)) {
+            if (Look.dueffe) {
+                // Cuore vettoriale con il numero dentro
+                val w = size.width; val h = size.height
+                val heart = Path().apply {
+                    moveTo(w / 2, h * 0.96f)
+                    cubicTo(w * 0.14f, h * 0.68f, -w * 0.02f, h * 0.38f, w * 0.12f, h * 0.16f)
+                    cubicTo(w * 0.26f, -h * 0.04f, w * 0.46f, h * 0.04f, w / 2, h * 0.24f)
+                    cubicTo(w * 0.54f, h * 0.04f, w * 0.74f, -h * 0.04f, w * 0.88f, h * 0.16f)
+                    cubicTo(w * 1.02f, h * 0.38f, w * 0.86f, h * 0.68f, w / 2, h * 0.96f)
+                    close()
+                }
+                drawPath(heart, Brush.verticalGradient(listOf(Neon.Red, lerp(Neon.Red, DF.PrimaryStrong, 0.3f))))
+                drawPixelText(lives.toString(), Offset(w / 2f, h * 0.48f), 1.4.dp.toPx(), DF.OnPrimary, null)
+                return@Canvas
+            }
             val px = size.width / 9f
             val o = Offset(0f, (size.height - px * 8f) / 2f)
             drawPixelArt(HEART, o + Offset(px * 0.6f, px * 0.6f), px, mapOf('#' to Color.Black.copy(alpha = 0.6f)))
@@ -411,8 +471,12 @@ fun GameTopBar(
 @Composable
 fun OverlayPanel(visible: Boolean, accent: Color, content: @Composable ColumnScope.() -> Unit) {
     AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(200))) {
+        val dueffe = Look.dueffe
         val p by transition.animateFloat(
-            transitionSpec = { tween(if (targetState == EnterExitState.Visible) 460 else 220) },
+            transitionSpec = {
+                if (dueffe) tween(if (targetState == EnterExitState.Visible) 520 else 220, easing = Motion.Reveal)
+                else tween(if (targetState == EnterExitState.Visible) 460 else 220)
+            },
             label = "crt",
         ) { if (it == EnterExitState.Visible) 1f else 0f }
         Box(
@@ -426,11 +490,19 @@ fun OverlayPanel(visible: Boolean, accent: Color, content: @Composable ColumnSco
                 Surface3D.panel(accent),
                 Modifier
                     .graphicsLayer {
-                        val a = (p / 0.35f).coerceIn(0f, 1f)
-                        val b = ((p - 0.3f) / 0.7f).coerceIn(0f, 1f)
-                        scaleX = 0.2f + 0.8f * easeOutCubic(a)
-                        scaleY = 0.02f + 0.98f * easeOutBack(b)
-                        alpha = (p * 3f).coerceAtMost(1f)
+                        if (dueffe) {
+                            // Dueffe: il pannello sale del 7% e appare
+                            alpha = p
+                            translationY = (1f - p) * size.height * 0.07f
+                            val k = 0.96f + 0.04f * p
+                            scaleX = k; scaleY = k
+                        } else {
+                            val a = (p / 0.35f).coerceIn(0f, 1f)
+                            val b = ((p - 0.3f) / 0.7f).coerceIn(0f, 1f)
+                            scaleX = 0.2f + 0.8f * easeOutCubic(a)
+                            scaleY = 0.02f + 0.98f * easeOutBack(b)
+                            alpha = (p * 3f).coerceAtMost(1f)
+                        }
                     }
                     .padding(20.dp)
                     .widthIn(max = 420.dp)
@@ -452,6 +524,12 @@ fun OverlayPanel(visible: Boolean, accent: Color, content: @Composable ColumnSco
 /** Testo che lampeggia a scatti, come "INSERT COIN". */
 @Composable
 fun BlinkPixelText(text: String, color: Color, fontSize: TextUnit, modifier: Modifier = Modifier, period: Int = 900) {
+    if (Look.dueffe) {
+        // Dueffe: niente lampeggio a scatti, un respiro morbido
+        val b = breathing(period * 2)
+        PixelText(text, color, fontSize, modifier, textAlign = TextAlign.Center, alpha = 0.45f + 0.55f * b)
+        return
+    }
     val t by rememberTime()
     val on = ((t * 1000f / period).toInt() % 2) == 0
     PixelText(text, color, fontSize, modifier, textAlign = TextAlign.Center, alpha = if (on) 1f else 0.25f)

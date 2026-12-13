@@ -1,6 +1,7 @@
 package com.giochiclassici.arcade.games.mines
 
 import androidx.compose.runtime.getValue
+import com.giochiclassici.arcade.ui.Look
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -253,7 +254,7 @@ class MinesGame(val diff: MineDiff) {
 
 // ---------- Disegno condiviso ----------
 
-val NumberColors = listOf(
+val NumberColors get() = listOf(
     Color.Transparent, Neon.Cyan, Neon.Green, Neon.Pink, Neon.Purple,
     Neon.Orange, Neon.Teal, Neon.Yellow, Color.White,
 )
@@ -264,6 +265,7 @@ private val TileDark = Color(0xFF17131F)
 
 /** Casella coperta: un tasto a pixel con smusso chiaro in alto a sinistra e scuro in basso a destra. */
 fun DrawScope.drawHiddenTile(topLeft: Offset, cell: Float, highlight: Float = 0f) {
+    if (Look.dueffe) return drawHiddenTileSmooth(topLeft, cell, highlight)
     val b = max(1f, (cell * 0.1f).roundToInt().toFloat())
     drawRect(TileDark, topLeft, Size(cell, cell))
     drawRect(TileLight, topLeft, Size(cell - b, cell - b))
@@ -274,6 +276,7 @@ fun DrawScope.drawHiddenTile(topLeft: Offset, cell: Float, highlight: Float = 0f
 
 /** Casella scoperta: piatta e scura; si "accende" un attimo quando appare. */
 fun DrawScope.drawRevealedTile(topLeft: Offset, cell: Float, anim: Float, danger: Boolean = false) {
+    if (Look.dueffe) return drawRevealedTileSmooth(topLeft, cell, anim, danger)
     val b = max(1f, (cell * 0.05f).roundToInt().toFloat())
     drawRect(Color(0xFF0B0A12), topLeft, Size(cell, cell))
     drawRect(if (danger) Color(0xFF8A1020) else Color(0xFF14121D), topLeft + Offset(b, b), Size(cell - b, cell - b))
@@ -303,6 +306,7 @@ private val FLAG_B = listOf(
 
 /** Bandierina a pixel che sventola a due fotogrammi. */
 fun DrawScope.drawFlag(center: Offset, cell: Float, time: Float) {
+    if (Look.dueffe) return drawFlagSmooth(center, cell, time)
     val px = cell * 0.09f
     val art = if ((time * 3f).toInt() % 2 == 0) FLAG_A else FLAG_B
     drawPixelArt(art, center - Offset(px * 4f, px * 4f), px, mapOf('#' to Neon.Pink, 'W' to Neon.Text))
@@ -322,6 +326,7 @@ private val MINE = listOf(
 
 /** Mina a pixel con la spia rossa che lampeggia. */
 fun DrawScope.drawMine(center: Offset, cell: Float, time: Float) {
+    if (Look.dueffe) return drawMineSmooth(center, cell, time)
     val px = cell * 0.08f
     val on = sin(time * 10f) > 0f
     drawPixelArt(MINE, center - Offset(px * 4.5f, px * 4.5f), px, mapOf('#' to Color(0xFF0A0910), 'W' to Color.White, 'R' to if (on) Neon.Red else Color(0xFF5A1018)))
@@ -329,6 +334,7 @@ fun DrawScope.drawMine(center: Offset, cell: Float, time: Float) {
 
 /** Croce a pixel sulle bandierine sbagliate. */
 fun DrawScope.drawCross(center: Offset, cell: Float) {
+    if (Look.dueffe) return drawCrossSmooth(center, cell)
     val px = cell * 0.08f
     val o = center - Offset(px * 3.5f, px * 3.5f)
     for (i in 0 until 7) {

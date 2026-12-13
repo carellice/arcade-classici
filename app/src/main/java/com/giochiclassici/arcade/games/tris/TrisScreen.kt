@@ -1,6 +1,7 @@
 package com.giochiclassici.arcade.games.tris
 
 import androidx.activity.compose.BackHandler
+import com.giochiclassici.arcade.ui.Look
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -153,7 +154,7 @@ fun TrisScreen(onExit: () -> Unit) {
                 if (mode == TrisMode.CPU) "Tu sei ✕, la CPU è ◯.\nChi comincia cambia a ogni partita."
                 else "Due giocatori sullo stesso telefono:\nG1 è ✕, G2 è ◯. Passatevelo a turno!",
                 color = Neon.Text, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                fontFamily = if (Look.dueffe) com.giochiclassici.arcade.ui.BodyFont else androidx.compose.ui.text.font.FontFamily.Monospace,
             )
             NeonButton("Inizia partita", accent, Modifier.fillMaxWidth(), filled = true) {
                 game = TrisGame(mode, difficulty); version++; Audio.play(Sfx.Start)
@@ -214,6 +215,11 @@ private fun TrisBoard(game: TrisGame, version: Int, side: Float, onTap: (Int) ->
         if (line != null) {
             val from = Offset((line[0] % 3 + 0.5f) * cell, (line[0] / 3 + 0.5f) * cell)
             val to = Offset((line[2] % 3 + 0.5f) * cell, (line[2] / 3 + 0.5f) * cell)
+            if (Look.dueffe) {
+                drawLine(Neon.Yellow.copy(alpha = 0.3f), from, to, cell * 0.14f, StrokeCap.Round)
+                drawLine(Neon.Yellow, from, to, cell * 0.05f, StrokeCap.Round)
+                return@Canvas
+            }
             // Linea vincente a quadratini
             val steps = 24
             val q = cell * 0.08f
@@ -227,6 +233,7 @@ private fun TrisBoard(game: TrisGame, version: Int, side: Float, onTap: (Int) ->
 
 /** Griglia a pixel: linee spesse fatte di blocchi, con ombra netta. */
 private fun DrawScope.drawGrid(cell: Float, color: Color) {
+    if (Look.dueffe) return drawGridSmooth(cell, color)
     val u = cell / 16f
     for (k in 1..2) {
         drawRect(Color.Black.copy(alpha = 0.5f), Offset(k * cell - u + u, u * 2 + u), Size(u * 2, cell * 3 - u * 4))
@@ -261,6 +268,7 @@ private val O_ART = listOf(
 
 /** Segni a pixel con ombra netta. */
 private fun DrawScope.drawX(c: Offset, r: Float, alpha: Float) {
+    if (Look.dueffe) return drawXSmooth(c, r, alpha)
     val px = r * 2f / 9f
     val tl = c - Offset(r, r)
     drawPixelArt(X_ART, tl + Offset(px * 0.7f, px * 0.7f), px, mapOf('#' to Color.Black), alpha * 0.5f)
@@ -268,6 +276,7 @@ private fun DrawScope.drawX(c: Offset, r: Float, alpha: Float) {
 }
 
 private fun DrawScope.drawO(c: Offset, r: Float, alpha: Float) {
+    if (Look.dueffe) return drawOSmooth(c, r, alpha)
     val px = r * 2f / 9f
     val tl = c - Offset(r, r)
     drawPixelArt(O_ART, tl + Offset(px * 0.7f, px * 0.7f), px, mapOf('#' to Color.Black), alpha * 0.5f)

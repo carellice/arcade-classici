@@ -1,6 +1,7 @@
 package com.giochiclassici.arcade.games.mines
 
 import androidx.activity.compose.BackHandler
+import com.giochiclassici.arcade.ui.Look
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -230,6 +231,7 @@ private val FACE_BASE = listOf(
 
 /** Faccina a pixel sul tasto del campo minato. */
 fun DrawScope.drawFace(face: Face) {
+    if (Look.dueffe) return drawFaceSmooth(face)
     val px = size.minDimension / 11f
     val o = Offset((size.width - px * 11f) / 2f, (size.height - px * 11f) / 2f)
     drawPixelArt(FACE_BASE, o, px, mapOf('#' to Color(0xFF3A2A00), 'Y' to Color(0xFFFFE066)))

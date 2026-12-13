@@ -1,6 +1,7 @@
 package com.giochiclassici.arcade.games.snake
 
 import androidx.compose.ui.geometry.CornerRadius
+import com.giochiclassici.arcade.ui.Look
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -95,6 +96,7 @@ fun DrawScope.drawSnake(
     bulges: List<Float> = emptyList(),
     board: Size? = null,
 ) {
+    if (Look.dueffe) return drawSnakeSmooth(points, cell, time, dead, bulges, board)
     if (points.isEmpty()) return
     val s = sample(points, cell, bulges)
     var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
@@ -261,6 +263,7 @@ private val APPLE_COLORS = mapOf(
 
 /** Mela a pixel che saltella. [scale] serve per le animazioni di comparsa/ingestione. */
 fun DrawScope.drawApple(center: Offset, cell: Float, time: Float, scale: Float = 1f) {
+    if (Look.dueffe) return drawAppleSmooth(center, cell, time, scale)
     if (scale <= 0.01f) return
     val q = cell / 8f
     val bob = if (sin(time * 4f) > 0f) -q * 0.5f else 0f
@@ -285,6 +288,7 @@ private val STAR = listOf(
 
 /** Stella bonus a pixel con il tempo rimasto in quadratini attorno. */
 fun DrawScope.drawStar(center: Offset, cell: Float, time: Float, timeLeft: Float = 1f) {
+    if (Look.dueffe) return drawStarSmooth(center, cell, time, timeLeft)
     val pulse = if ((time * 6f).toInt() % 2 == 0) 1f else 1.08f
     val px = cell * 0.11f * pulse
     val c = center + Offset(0f, if (sin(time * 3.5f) > 0f) -cell * 0.05f else 0f)
@@ -316,6 +320,7 @@ fun DrawScope.drawStar(center: Offset, cell: Float, time: Float, timeLeft: Float
  * tratteggiati che scorrono, per ricordare che si possono attraversare.
  */
 fun DrawScope.drawSnakeBoard(w: Float, h: Float, cell: Float, time: Float, pulse: Float) {
+    if (Look.dueffe) return drawSnakeBoardSmooth(w, h, cell, time, pulse)
     val q = cell / 8f
     val frame = q * 3f
     // Cornice: ombra, plastica e filo di luce

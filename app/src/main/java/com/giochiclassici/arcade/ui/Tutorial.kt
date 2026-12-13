@@ -51,7 +51,9 @@ fun TutorialOverlay(
     var page by remember { mutableIntStateOf(0) }
     LaunchedEffect(visible) { if (visible) page = 0 }
     OverlayPanel(visible, accent) {
-        PixelText("COME SI GIOCA · $gameTitle", Neon.TextDim, 10.sp, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, shadow = null, autoFit = true)
+        // In Dueffe il nome del gioco resta con l'iniziale maiuscola ("Come si gioca · Campo minato")
+        val title = if (Look.dueffe) "Come si gioca · " + gameTitle.lowercase().replaceFirstChar { it.uppercase() } else "COME SI GIOCA · $gameTitle"
+        PixelText(title, Neon.TextDim, 10.sp, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, shadow = null, autoFit = true)
         AnimatedContent(
             targetState = page,
             transitionSpec = {
@@ -77,7 +79,7 @@ fun TutorialOverlay(
                 Text(
                     p.text,
                     color = Neon.Text, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace,
                     modifier = Modifier.height(90.dp),
                 )
             }
@@ -87,6 +89,7 @@ fun TutorialOverlay(
                 val w by animateDpAsState(if (i == page) 24.dp else 8.dp, label = "dot")
                 Box(
                     Modifier.height(8.dp).width(w)
+                        .then(if (Look.dueffe) Modifier.clip(CircleShape) else Modifier)
                         .background(if (i == page) accent else Neon.TextDim.copy(alpha = 0.4f)),
                 )
             }

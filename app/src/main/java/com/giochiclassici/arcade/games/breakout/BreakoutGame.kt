@@ -1,6 +1,7 @@
 package com.giochiclassici.arcade.games.breakout
 
 import androidx.compose.runtime.getValue
+import com.giochiclassici.arcade.ui.Look
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,12 +34,15 @@ import kotlin.random.Random
 
 enum class BPhase { PLAYING, PAUSED, CLEAR, OVER }
 
-enum class PowerType(val label: String, val color: Color) {
-    WIDE("W", Neon.Cyan),
-    MULTI("M", Neon.Pink),
-    SLOW("S", Neon.Green),
-    FIRE("F", Neon.Orange),
-    LIFE("♥", Neon.Yellow),
+enum class PowerType(val label: String, private val tint: () -> Color) {
+    WIDE("W", { Neon.Cyan }),
+    MULTI("M", { Neon.Pink }),
+    SLOW("S", { Neon.Green }),
+    FIRE("F", { Neon.Orange }),
+    LIFE("♥", { Neon.Yellow });
+
+    /** Il colore segue lo stile grafico scelto. */
+    val color: Color get() = tint()
 }
 
 class Brick(
@@ -113,7 +117,7 @@ private val LEVELS = listOf(
     ),
 )
 
-private val ROW_COLORS = listOf(Neon.Pink, Neon.Orange, Neon.Yellow, Neon.Green, Neon.Cyan, Neon.Purple, Neon.Pink, Neon.Orange)
+private val ROW_COLORS get() = listOf(Neon.Pink, Neon.Orange, Neon.Yellow, Neon.Green, Neon.Cyan, Neon.Purple, Neon.Pink, Neon.Orange)
 
 class BreakoutGame(val worldH: Float) {
     val W = 1000f
@@ -455,6 +459,7 @@ class BreakoutGame(val worldH: Float) {
 
 /** Mattone a pixel: faccia piatta, smusso chiaro in alto a sinistra e scuro in basso a destra. */
 fun DrawScope.drawBrick(br: Brick, yOffset: Float = 0f, alpha: Float = 1f) {
+    if (Look.dueffe) return drawBrickSmooth(br, yOffset, alpha)
     val u = br.h / 8f
     val tl = Offset(br.x + u * 0.5f, br.y + yOffset + u * 0.5f)
     val s = Size(br.w - u, br.h - u)
@@ -491,6 +496,7 @@ fun DrawScope.drawBrick(br: Brick, yOffset: Float = 0f, alpha: Float = 1f) {
 
 /** Racchetta a pixel: corpo colorato con le due estremità rosse, come i vecchi cabinati. */
 fun DrawScope.drawPaddle(cx: Float, cy: Float, w: Float, h: Float, bounce: Float = 0f, color: Color = Neon.Cyan) {
+    if (Look.dueffe) return drawPaddleSmooth(cx, cy, w, h, bounce, color)
     val u = h / 6f
     val hh = h * (1f - bounce * 0.15f)
     val ww = w * (1f + bounce * 0.05f)
@@ -510,6 +516,7 @@ fun DrawScope.drawPaddle(cx: Float, cy: Float, w: Float, h: Float, bounce: Float
 
 /** Pallina a pixel (un quadrato con gli angoli tagliati) e scia di quadratini. */
 fun DrawScope.drawBall(b: Offset, r: Float, trail: List<Offset>, fire: Boolean) {
+    if (Look.dueffe) return drawBallSmooth(b, r, trail, fire)
     val c = if (fire) Neon.Orange else Color.White
     val tc = if (fire) Neon.Yellow else Neon.Cyan
     for ((i, p) in trail.withIndex()) {
@@ -526,6 +533,7 @@ fun DrawScope.drawBall(b: Offset, r: Float, trail: List<Offset>, fire: Boolean) 
 
 /** Capsula del potenziamento: pillola a pixel che lampeggia. */
 fun DrawScope.drawCapsule(center: Offset, type: PowerType, time: Float) {
+    if (Look.dueffe) return drawCapsuleSmooth(center, type, time)
     val w = 64f; val h = 30f
     val tl = center - Offset(w / 2, h / 2)
     val on = (time * 8f).toInt() % 2 == 0

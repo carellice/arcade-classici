@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -174,6 +177,13 @@ fun pixelTextWidth(text: String, u: Float): Float = lineUnits(prepare(text)) * u
 
 /** Disegna testo pixel centrato su [center] dentro un Canvas. */
 fun DrawScope.drawPixelText(text: String, center: Offset, u: Float, color: Color, shadow: Color? = Color.Black.copy(alpha = 0.6f), alpha: Float = 1f) {
+    val m = Look.measurer
+    if (Look.dueffe && m != null) {
+        // Stile Dueffe: lo stesso testo in Bricolage, centrato nello stesso punto.
+        val l = m.measure(dfCase(text), dfStyle((u * 10f).toSp()).copy(color = color))
+        drawText(l, topLeft = center - Offset(l.size.width / 2f, l.size.height / 2f), alpha = alpha)
+        return
+    }
     val line = prepare(text)
     val o = Offset(center.x - lineUnits(line) * u / 2f, center.y - 5.5f * u)
     if (shadow != null) drawPixelLine(line, o + Offset(u, u), u, shadow, alpha)
@@ -197,6 +207,15 @@ fun PixelText(
     autoFit: Boolean = false,
     alpha: Float = 1f,
 ) {
+    if (Look.dueffe) {
+        // Stile Dueffe: testo vero in Bricolage / Inter, in frase normale invece che tutto maiuscolo.
+        val style = dfStyle(fontSize)
+        val t = dfCase(text)
+        val m = modifier.then(if (alpha < 1f) Modifier.graphicsLayer { this.alpha = alpha } else Modifier)
+        if (autoFit) FitText(t, style, color, m, textAlign)
+        else Text(t, m, color = color, style = style, textAlign = textAlign)
+        return
+    }
     val density = LocalDensity.current
     // Unità intera in px: i pixel restano nitidi.
     val base = with(density) { max(1f, (fontSize.toPx() / 10f).roundToInt().toFloat()) }

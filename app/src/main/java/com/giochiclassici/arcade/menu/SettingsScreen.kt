@@ -60,6 +60,20 @@ import com.giochiclassici.arcade.ui.NeonButton
 import com.giochiclassici.arcade.ui.NeonIcons.back
 import com.giochiclassici.arcade.ui.NeonIcons.crt
 import com.giochiclassici.arcade.ui.PixelText
+import com.giochiclassici.arcade.ui.BodyFont
+import com.giochiclassici.arcade.ui.DF
+import com.giochiclassici.arcade.ui.DfChip
+import com.giochiclassici.arcade.ui.DfProgress
+import com.giochiclassici.arcade.ui.DfSwitch
+import com.giochiclassici.arcade.ui.DfType
+import com.giochiclassici.arcade.ui.Look
+import com.giochiclassici.arcade.ui.dfCard
+import com.giochiclassici.arcade.ui.pressScale
+import com.giochiclassici.arcade.ui.reveal
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import com.giochiclassici.arcade.ui.drawPixelText
 import com.giochiclassici.arcade.ui.pixelRectPath
 import androidx.compose.animation.core.Animatable
@@ -91,9 +105,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconBtn(accent, description = "Indietro", onClick = onBack) { back(it) }
-                PixelText("OPZIONI", accent, 24.sp, Modifier.weight(1f), textAlign = TextAlign.Center, bloom = true)
-                Spacer(Modifier.width(46.dp))
+                IconBtn(if (Look.dueffe) DF.Text else accent, description = "Indietro", onClick = onBack) { back(it) }
+                if (Look.dueffe) {
+                    Text("Opzioni", Modifier.weight(1f).padding(start = 14.dp), style = DfType.displayS, color = DF.Text)
+                } else {
+                    PixelText("OPZIONI", accent, 24.sp, Modifier.weight(1f), textAlign = TextAlign.Center, bloom = true)
+                    Spacer(Modifier.width(46.dp))
+                }
             }
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -101,17 +119,19 @@ fun SettingsScreen(onBack: () -> Unit) {
                     .widthIn(max = 520.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Section(0, "Audio e vibrazione", Neon.Pink) {
+                Section(0, "Stile grafico", Neon.Yellow) { StyleChoice() }
+                Section(1, "Audio e vibrazione", Neon.Pink) {
                     ToggleRow("Musica", prefs.music, Neon.Pink, { music(it, prefs.music) }) { prefs.toggleMusic() }
                     ToggleRow("Effetti sonori", prefs.sfx, Neon.Pink, { sound(it, prefs.sfx) }) { prefs.toggleSfx() }
                     ToggleRow("Vibrazione", prefs.haptics, Neon.Pink, { vibrate(it, prefs.haptics) }) { prefs.toggleHaptics() }
                 }
-                Section(1, "Schermo", Neon.Cyan) {
+                // L'effetto CRT esiste solo nello stile retro.
+                if (!Look.dueffe) Section(2, "Schermo", Neon.Cyan) {
                     ToggleRow("Effetto CRT", prefs.crt, Neon.Cyan, { crt(it, prefs.crt) }) { prefs.toggleCrt() }
                     StatusText("Le righe di scansione dei vecchi monitor sopra a tutto il gioco.", Neon.TextDim)
                 }
-                Section(2, "Aggiornamenti", Neon.Green) { UpdatesSection() }
-                Section(3, "Informazioni", Neon.Purple) { InfoSection() }
+                Section(3, "Aggiornamenti", Neon.Green) { UpdatesSection() }
+                Section(4, "Informazioni", Neon.Purple) { InfoSection() }
                 Spacer(Modifier.height(10.dp))
             }
         }
@@ -121,6 +141,18 @@ fun SettingsScreen(onBack: () -> Unit) {
 /** Sezione: un pannello con l'etichetta su una targhetta colorata; entra a cascata. */
 @Composable
 private fun Section(index: Int, title: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
+    if (Look.dueffe) {
+        // Dueffe: intestazione Headline S e una card con il contenuto, entrata a cascata
+        Column(Modifier.fillMaxWidth().reveal(index), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = DfType.headlineS, color = DF.Text)
+            Column(
+                Modifier.fillMaxWidth().dfCard().padding(16.dp).animateContentSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        }
+        return
+    }
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(120L + index * 90L)
@@ -145,6 +177,20 @@ private fun Section(index: Int, title: String, color: Color, content: @Composabl
 
 @Composable
 private fun ToggleRow(label: String, on: Boolean, color: Color, icon: DrawScope.(Color) -> Unit, onToggle: () -> Unit) {
+    if (Look.dueffe) {
+        Row(
+            Modifier.fillMaxWidth().height(52.dp).pressScale(0.97f) { onToggle() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(DF.SurfaceHigh).border(1.dp, DF.Line, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(18.dp)) { icon(if (on) DF.Primary else DF.Muted) }
+            }
+            Spacer(Modifier.width(14.dp))
+            Text(label, Modifier.weight(1f), style = DfType.bodyL, color = DF.Text)
+            DfSwitch(on)
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().height(54.dp).recessed(14.dp)
             .clickable(remember { MutableInteractionSource() }, null) {
@@ -181,6 +227,33 @@ private fun PixelSwitch(on: Boolean, color: Color) {
     }
 }
 
+/** Scelta dello stile grafico dell'app; il cambio vale subito per tutte le schermate. */
+@Composable
+private fun StyleChoice() {
+    val prefs = Services.prefs
+    val options = listOf("retro" to "Retro", "dueffe" to "Dueffe")
+    if (Look.dueffe) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((id, label) in options) DfChip(label, prefs.style == id, Modifier.weight(1f)) { prefs.chooseStyle(id) }
+        }
+        Text("Retro: cabinato a pixel. Dueffe: superfici calde, avorio e oro.", style = DfType.bodyM, color = DF.Muted)
+    } else {
+        Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((id, label) in options) {
+                val sel = prefs.style == id
+                Raised(
+                    if (sel) Surface3D.solid(Neon.Yellow) else Surface3D.dark(Neon.Yellow),
+                    Modifier.weight(1f).fillMaxHeight(), corner = 14.dp, depth = 4.dp,
+                    onClick = { prefs.chooseStyle(id) },
+                ) {
+                    PixelText(label.uppercase(), if (sel) Neon.Bezel else Neon.Yellow, 12.sp, shadow = null)
+                }
+            }
+        }
+        StatusText("Retro: cabinato a pixel. Dueffe: superfici calde, avorio e oro.", Neon.TextDim)
+    }
+}
+
 @Composable
 private fun UpdatesSection() {
     val context = LocalContext.current
@@ -209,18 +282,18 @@ private fun UpdatesSection() {
             StatusText(if (state == UpdateState.Checking) "Controllo in corso su GitHub…" else "Controlla se è disponibile una nuova versione.")
             NeonButton(
                 if (state == UpdateState.Checking) "Controllo…" else "Controlla aggiornamenti",
-                Neon.Green, Modifier.fillMaxWidth(), filled = true,
+                btn(Neon.Green), Modifier.fillMaxWidth(), filled = true,
             ) { Updater.check(scope) }
         }
         UpdateState.UpToDate -> {
             StatusText("Hai già l'ultima versione disponibile. 🎉")
-            NeonButton("Controlla di nuovo", Neon.Green, Modifier.fillMaxWidth()) { Updater.check(scope) }
+            NeonButton("Controlla di nuovo", btn(Neon.Green), Modifier.fillMaxWidth()) { Updater.check(scope) }
         }
         is UpdateState.Available -> {
             ReleaseNotes(state.info.version, state.info.notes)
             NeonButton(
                 "Scarica e installa (${formatSize(state.info.size)})",
-                Neon.Green, Modifier.fillMaxWidth(), filled = true,
+                btn(Neon.Green), Modifier.fillMaxWidth(), filled = true,
             ) { Updater.download(context.applicationContext, scope) }
         }
         is UpdateState.Downloading -> {
@@ -233,20 +306,20 @@ private fun UpdatesSection() {
                     "Download completato. Consenti ad Arcadio di installare app, poi premi Installa."
                 else "Download completato: conferma l'installazione nella finestra di Android."
             )
-            NeonButton("Installa", Neon.Green, Modifier.fillMaxWidth(), filled = true) {
+            NeonButton("Installa", btn(Neon.Green), Modifier.fillMaxWidth(), filled = true) {
                 Updater.install(context.applicationContext, state.file)
             }
         }
         is UpdateState.Error -> {
             StatusText(state.message, Neon.Red)
-            NeonButton("Riprova", Neon.Green, Modifier.fillMaxWidth(), filled = true) { Updater.check(scope) }
+            NeonButton("Riprova", btn(Neon.Green), Modifier.fillMaxWidth(), filled = true) { Updater.check(scope) }
         }
     }
 }
 
 @Composable
 private fun StatusText(text: String, color: Color = Neon.Text) =
-    Text(text, color = color, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace)
+    Text(text, color = color, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace)
 
 @Composable
 private fun ReleaseNotes(version: String, notes: String) {
@@ -254,7 +327,7 @@ private fun ReleaseNotes(version: String, notes: String) {
         PixelText("NOVITÀ DELLA $version", Neon.Yellow, 12.sp)
         Text(
             notes.ifBlank { "Miglioramenti e correzioni." }.lines().take(12).joinToString("\n"),
-            color = Neon.Text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace,
+            color = Neon.Text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace,
         )
     }
 }
@@ -262,6 +335,7 @@ private fun ReleaseNotes(version: String, notes: String) {
 /** Barra di caricamento a blocchi, come nei vecchi giochi su cassetta. */
 @Composable
 private fun ProgressBar3D(progress: Float, color: Color) {
+    if (Look.dueffe) { DfProgress(progress, DF.Primary, Modifier.fillMaxWidth().height(12.dp)); return }
     Canvas(Modifier.fillMaxWidth().height(24.dp)) {
         val st = 2.dp.toPx()
         val track = pixelRectPath(0f, 0f, size.width, size.height, st)
@@ -281,9 +355,9 @@ private fun InfoSection() {
     val context = LocalContext.current
     Text(
         "Arcadio è open source (licenza MIT). Codice, segnalazioni e nuove versioni sono su GitHub.",
-        color = Neon.Text, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace,
+        color = Neon.Text, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace,
     )
-    NeonButton("Apri su GitHub", Neon.Purple, Modifier.fillMaxWidth()) {
+    NeonButton("Apri su GitHub", btn(Neon.Purple), Modifier.fillMaxWidth()) {
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updater.repoUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {}
@@ -292,3 +366,6 @@ private fun InfoSection() {
 
 private fun formatSize(bytes: Long): String =
     if (bytes <= 0) "APK" else String.format(Locale.ITALY, "%.1f MB", bytes / 1_048_576f)
+
+/** Nello stile Dueffe le azioni sono oro, come vuole il design system. */
+private fun btn(c: Color) = if (Look.dueffe) DF.Primary else c

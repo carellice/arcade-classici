@@ -61,6 +61,7 @@ import com.giochiclassici.arcade.ui.GameLoop
 import com.giochiclassici.arcade.ui.GameTopBar
 import com.giochiclassici.arcade.ui.LivesBox
 import com.giochiclassici.arcade.ui.Neon
+import com.giochiclassici.arcade.ui.Look
 import com.giochiclassici.arcade.ui.drawPixelText
 import com.giochiclassici.arcade.ui.NeonText
 import com.giochiclassici.arcade.ui.ResultPanel
@@ -236,6 +237,15 @@ private fun BreakoutBoard(game: BreakoutGame) {
         val sy = if (shake > 0f) (Random.nextFloat() - 0.5f) * shake else 0f
         translate(sx * s, sy * s) {
             scale(s, s, pivot = Offset.Zero) {
+                if (Look.dueffe) {
+                    // Bordi del campo: velo caldo e filo oro
+                    drawRect(Brush.horizontalGradient(listOf(Neon.Yellow.copy(alpha = 0.16f), Color.Transparent), 0f, 18f), Offset.Zero, Size(18f, game.worldH))
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Neon.Yellow.copy(alpha = 0.16f)), game.W - 18f, game.W), Offset(game.W - 18f, 0f), Size(18f, game.worldH))
+                    drawLine(Neon.Yellow, Offset(2f, 0f), Offset(2f, game.worldH), 2f, alpha = 0.55f)
+                    drawLine(Neon.Yellow, Offset(game.W - 2f, 0f), Offset(game.W - 2f, game.worldH), 2f, alpha = 0.55f)
+                    drawLine(Neon.Yellow, Offset(0f, 2f), Offset(game.W, 2f), 2f, alpha = 0.55f)
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Neon.Red.copy(alpha = 0.14f)), game.worldH - 60f, game.worldH), Offset(0f, game.worldH - 60f), Size(game.W, 60f))
+                } else {
                 // Bordi del campo: muretti di blocchi a pixel
                 val bw = 12f
                 var yy = 0f
@@ -259,6 +269,7 @@ private fun BreakoutBoard(game: BreakoutGame) {
                 while (dx < game.W) {
                     drawRect(Neon.Red, Offset(dx, game.worldH - 6f), Size(16f, 4f), alpha = 0.35f)
                     dx += 28f
+                }
                 }
 
                 for (br in game.bricks) {
