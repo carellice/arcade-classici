@@ -96,8 +96,9 @@ fun DrawScope.drawSnake(
     bulges: List<Float> = emptyList(),
     board: Size? = null,
 ) {
+    // Area a misura zero (anteprima schiacciata su schermi piccoli): cell 0 darebbe NaN e il crash.
+    if (points.isEmpty() || !(cell > 0f)) return
     if (Look.dueffe) return drawSnakeSmooth(points, cell, time, dead, bulges, board)
-    if (points.isEmpty()) return
     val s = sample(points, cell, bulges)
     var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
     for (i in 0 until s.count) {
