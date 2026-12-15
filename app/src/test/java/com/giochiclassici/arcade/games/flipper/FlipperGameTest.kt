@@ -54,7 +54,8 @@ class FlipperGameTest {
         g.press(left = true, down = true)
         var minY = g.by
         g.run(1f) { minY = minOf(minY, it.by); false }
-        assertTrue("colpo verso l'alto: $minY", minY < 900f)
+        // Arriva oltre i bersagli, o ne abbatte uno: non li attraversa più.
+        assertTrue("colpo verso l'alto: $minY", minY < 900f || g.targets.any { it.down })
     }
 
     @Test fun threeDrainsEndTheGame() {

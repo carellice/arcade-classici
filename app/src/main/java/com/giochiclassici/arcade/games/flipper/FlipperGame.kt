@@ -92,8 +92,11 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
     /** I bumper cambiano disposizione a ogni livello. */
     var bumpers = layout(1); private set
     val slings: List<Sling>
-    /** Paletto in alto a sinistra: devia la pallina che scorre sull'arco verso i bumper. */
-    val posts = listOf(Bumper(115f, 395f, 20f))
+    /**
+     * Paletto in alto a sinistra: devia la pallina che scorre sull'arco verso i bumper.
+     * Attaccato all'arco: con uno spazio poco più stretto della pallina, lei ci restava incastrata.
+     */
+    val posts = listOf(Bumper(77f, 385f, 20f))
     val targets = listOf(330f, 445f, 560f).map { DropTarget(Seg(it - 38f, 880f, it + 38f, 880f)) }
     val rollovers = listOf(250f, 380f, 510f, 640f).map { Rollover(it, 235f) }
 
@@ -115,6 +118,9 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
         w += Seg(885f, 560f, 885f, 1200f)        // parete interna corridoio
         w += Seg(885f, 1200f, 885f, 1700f)
         w += Seg(885f, 1200f, 634f, 1440f)       // scivolo destro
+        // Sotto i perni: la pallina persa scende dritta, invece di passare sotto scivoli e fionde.
+        w += Seg(290f, 1440f, 290f, 1780f)
+        w += Seg(634f, 1440f, 634f, 1780f)
         w += Seg(885f, PLUNGER_Y, 960f, PLUNGER_Y) // molla
         walls = w
 
@@ -212,8 +218,9 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
             }
         }
 
-        val speed = balls.maxOf { sqrt(it.vx * it.vx + it.vy * it.vy) }
-        val steps = max(1, ceil(max(speed, 600f) * dt / 7f).toInt())
+        // Passi piccoli come se tutto andasse alla velocità massima: un colpo di flipper o di bumper a metà fotogramma
+        // non deve far attraversare pareti e bersagli alla pallina, che prima passava anche sotto lo scivolo.
+        val steps = max(1, ceil((MAX_SPEED + FLIP_SPEED * Flipper.LENGTH) * dt / 8f).toInt())
         val h = dt / steps
         val g = GRAVITY * min(1.4f, 1f + 0.06f * (level - 1))
         repeat(steps) {
@@ -264,7 +271,7 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
     private fun moveFlippers(h: Float) {
         for (f in flippers) {
             val target = if (f.pressed) Flipper.UP else Flipper.REST
-            val sp = if (f.pressed) 22f else 12f
+            val sp = if (f.pressed) FLIP_SPEED else 12f
             val old = f.angle
             f.angle = if (f.angle > target) max(target, f.angle - sp * h) else min(target, f.angle + sp * h)
             f.omega = if (h > 0f) (f.angle - old) / h else 0f
@@ -315,6 +322,8 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
             if (vn < 0f) { vx -= 1.6f * vn * nx; vy -= 1.6f * vn * ny; p.flash = 1f; add(10); onEvent(FEvent.WALL, bx, by) }
         }
         for (f in flippers) hitFlipper(f)
+        // Il flipper può spingere la pallina dentro una parete: la si rimette fuori.
+        for (w in walls) hitSeg(w, 0f, 0.45f)
         val sp = sqrt(vx * vx + vy * vy)
         if (sp > MAX_SPEED) { vx *= MAX_SPEED / sp; vy *= MAX_SPEED / sp }
     }
@@ -439,6 +448,8 @@ class FlipperGame(private val onEvent: (FEvent, Float, Float) -> Unit = { _, _, 
         const val EXTRA_EVERY = 25_000
         const val GRAVITY = 1500f
         const val MAX_SPEED = 2800f
+        /** Velocità angolare del flipper che sale, in radianti al secondo. */
+        const val FLIP_SPEED = 22f
         const val LANE_X = 922f
         const val PLUNGER_Y = 1640f
         const val REST_Y = PLUNGER_Y - R
