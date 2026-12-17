@@ -303,7 +303,7 @@ private fun UpdatesSection() {
         is UpdateState.ReadyToInstall -> {
             StatusText(
                 if (Updater.needsInstallPermission(context))
-                    "Download completato. Consenti ad Arcadio di installare app, poi premi Installa."
+                    "Download completato. Consenti a D Arcade di installare app, poi premi Installa."
                 else "Download completato: conferma l'installazione nella finestra di Android."
             )
             NeonButton("Installa", btn(Neon.Green), Modifier.fillMaxWidth(), filled = true) {
@@ -354,7 +354,7 @@ private fun ProgressBar3D(progress: Float, color: Color) {
 private fun InfoSection() {
     val context = LocalContext.current
     Text(
-        "Arcadio è open source (licenza MIT). Codice, segnalazioni e nuove versioni sono su GitHub.",
+        "D Arcade è open source (licenza MIT). Codice, segnalazioni e nuove versioni sono su GitHub.",
         color = Neon.Text, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace,
     )
     NeonButton("Apri su GitHub", btn(Neon.Purple), Modifier.fillMaxWidth()) {

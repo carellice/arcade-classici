@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/icon.svg" width="120" alt="Arcadio"></p>
+<p align="center"><img src="docs/icon.png" width="120" alt="D Arcade"></p>
 
-<h1 align="center">Arcadio</h1>
+<h1 align="center">D Arcade</h1>
 
 <p align="center">Nove giochi classici rivisitati in chiave neon/synthwave e 3D, per Android.</p>
 

@@ -111,7 +111,7 @@ fun DueffeMenu(onOpen: (GameId) -> Unit, onSettings: () -> Unit) {
                 .verticalScroll(rememberScrollState(), enabled = dragged == null),
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Pill("Arcadio · sala giochi", Modifier.reveal(0))
+                Pill("D Arcade · sala giochi", Modifier.reveal(0))
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.reveal(1)) {
                     DfRoundButton(DF.Text, 46.dp, "Opzioni", onSettings) { gear(it) }

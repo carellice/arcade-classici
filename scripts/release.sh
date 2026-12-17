@@ -99,7 +99,7 @@ Scarica **$APK_NAME** qui sotto e installalo, oppure aggiorna direttamente dall'
 step "Commit e tag $TAG"
 git add version.properties
 git commit -q -m "Release $TAG"
-git tag -a "$TAG" -m "Arcadio $NEW_NAME"
+git tag -a "$TAG" -m "D Arcade $NEW_NAME"
 trap - ERR
 git push -q origin HEAD
 git push -q origin "$TAG"
@@ -108,7 +108,7 @@ git push -q origin "$TAG"
 step "Pubblicazione della release"
 gh release create "$TAG" "build/release/$APK_NAME" \
   --repo "$REPO" \
-  --title "Arcadio $NEW_NAME" \
+  --title "D Arcade $NEW_NAME" \
   --notes "$BODY" \
   --latest
 
