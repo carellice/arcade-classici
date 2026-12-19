@@ -3,6 +3,7 @@ package com.giochiclassici.arcade
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
@@ -59,6 +60,8 @@ fun ArcadeApp() {
     // Misuratore condiviso per i testi scritti nei Canvas nello stile Dueffe
     Look.measurer = rememberTextMeasurer(cacheSize = 64)
     val dueffe = Look.dueffe
+    // Neon: come prima del cabinato, niente accensione da monitor né righe CRT.
+    val neon = Look.neon
     LaunchedEffect(Unit) { Updater.checkOnStartup(scope) }
     LaunchedEffect(route) {
         Audio.music(
@@ -85,6 +88,8 @@ fun ArcadeApp() {
                     // Dueffe: la pagina entra scorrendo dell'8% e appare (460ms, curva Reveal)
                     (fadeIn(tween(460, easing = Motion.Reveal)) + slideInHorizontally(tween(460, easing = Motion.Reveal)) { it / 12 }) togetherWith
                         fadeOut(tween(200))
+                } else if (neon) {
+                    (fadeIn(tween(350)) + scaleIn(tween(350), initialScale = 0.94f)) togetherWith fadeOut(tween(220))
                 } else fadeIn(tween(120)) togetherWith fadeOut(tween(260))
             },
             label = "screen",
@@ -96,7 +101,7 @@ fun ArcadeApp() {
             ) { if (it == EnterExitState.Visible) 1f else 0f }
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    if (dueffe) return@graphicsLayer
+                    if (dueffe || neon) return@graphicsLayer
                     val a = (p / 0.4f).coerceIn(0f, 1f)
                     val b = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
                     scaleX = 0.3f + 0.7f * easeOutCubic(a)
@@ -104,7 +109,7 @@ fun ArcadeApp() {
                 }.drawWithContent {
                     drawContent()
                     // Lampo bianco dell'accensione
-                    val flash = if (dueffe) 0f else (1f - p) * 0.9f
+                    val flash = if (dueffe || neon) 0f else (1f - p) * 0.9f
                     if (flash > 0.01f) drawRect(Neon.Cream, alpha = flash)
                 },
             ) {
@@ -113,7 +118,8 @@ fun ArcadeApp() {
                     r == MENU -> MenuScreen(
                         initial = selected,
                         onSelect = { selected = it.name },
-                        onOpen = { route = DETAIL + it.name },
+                        // Neon: dal menu si gioca subito, come prima; gli altri stili passano dalla scheda del gioco.
+                        onOpen = { if (neon) { selected = it.name; route = it.name } else route = DETAIL + it.name },
                         onSettings = { route = SETTINGS },
                     )
                     r == SETTINGS -> SettingsScreen(onBack = exit)
@@ -133,6 +139,6 @@ fun ArcadeApp() {
                 }
             }
         }
-        if (Services.prefs.crt && !dueffe) CrtOverlay()
+        if (Services.prefs.crt && !dueffe && !neon) CrtOverlay()
     }
 }

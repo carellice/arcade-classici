@@ -237,7 +237,15 @@ private fun BreakoutBoard(game: BreakoutGame) {
         val sy = if (shake > 0f) (Random.nextFloat() - 0.5f) * shake else 0f
         translate(sx * s, sy * s) {
             scale(s, s, pivot = Offset.Zero) {
-                if (Look.dueffe) {
+                if (Look.neon) {
+                    // Neon: bordi del campo luminosi e zona pericolo rossa
+                    drawRect(Brush.horizontalGradient(listOf(Neon.Pink.copy(alpha = 0.35f), Color.Transparent), 0f, 18f), Offset.Zero, Size(18f, game.worldH))
+                    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Neon.Pink.copy(alpha = 0.35f)), game.W - 18f, game.W), Offset(game.W - 18f, 0f), Size(18f, game.worldH))
+                    drawLine(Neon.Pink, Offset(2f, 0f), Offset(2f, game.worldH), 3f, alpha = 0.8f)
+                    drawLine(Neon.Pink, Offset(game.W - 2f, 0f), Offset(game.W - 2f, game.worldH), 3f, alpha = 0.8f)
+                    drawLine(Neon.Pink, Offset(0f, 2f), Offset(game.W, 2f), 3f, alpha = 0.8f)
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Neon.Red.copy(alpha = 0.18f)), game.worldH - 60f, game.worldH), Offset(0f, game.worldH - 60f), Size(game.W, 60f))
+                } else if (Look.dueffe) {
                     // Bordi del campo: velo caldo e filo oro
                     drawRect(Brush.horizontalGradient(listOf(Neon.Yellow.copy(alpha = 0.16f), Color.Transparent), 0f, 18f), Offset.Zero, Size(18f, game.worldH))
                     drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Neon.Yellow.copy(alpha = 0.16f)), game.W - 18f, game.W), Offset(game.W - 18f, 0f), Size(18f, game.worldH))

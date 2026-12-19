@@ -58,6 +58,7 @@ private fun DrawScope.neonSeg(s: Seg, color: Color, width: Float = 6f) =
 
 /** Aletta a pixel: dischi che si assottigliano dal perno alla punta. */
 fun DrawScope.drawFlipperBat(pivot: Offset, tip: Offset, r: Float, color: Color) {
+    if (Look.neon) return drawFlipperBatNeon(pivot, tip, r, color)
     if (Look.dueffe) return drawFlipperBatSmooth(pivot, tip, r, color)
     val px = max(r * 0.4f, 1.5f)
     val n = 10
@@ -80,6 +81,7 @@ fun DrawScope.drawFlipperBat(pivot: Offset, tip: Offset, r: Float, color: Color)
 }
 
 fun DrawScope.drawPinball(c: Offset, r: Float, trail: List<Pair<Float, Float>> = emptyList()) {
+    if (Look.neon) return drawPinballNeon(c, r, trail)
     if (Look.dueffe) return drawPinballSmooth(c, r, trail)
     val px = max(r / 4f, 1.5f)
     trail.forEachIndexed { i, (x, y) ->
@@ -95,6 +97,7 @@ fun DrawScope.drawPinball(c: Offset, r: Float, trail: List<Pair<Float, Float>> =
 
 /** Bumper a pixel: anello scuro, cappello colorato, centro chiaro; quando viene colpito si accende. */
 fun DrawScope.drawBumper(c: Offset, r: Float, color: Color, flash: Float) {
+    if (Look.neon) return drawBumperNeon(c, r, color, flash)
     if (Look.dueffe) return drawBumperSmooth(c, r, color, flash)
     val px = max(r / 7f, 1.5f)
     pixDisc(c + Offset(0f, r * 0.18f), r * 1.05f, px, Color.Black, 0.45f)
@@ -112,6 +115,7 @@ fun DrawScope.drawBumper(c: Offset, r: Float, color: Color, flash: Float) {
 }
 
 fun DrawScope.drawFlipperTable(g: FlipperGame) {
+    if (Look.neon) return drawFlipperTableNeon(g)
     if (Look.dueffe) return drawFlipperTableSmooth(g)
     val w = FlipperGame.W; val h = FlipperGame.H
     // Ogni livello ha il suo colore di pareti e griglia.
@@ -191,6 +195,7 @@ fun DrawScope.drawFlipperTable(g: FlipperGame) {
 
 /** Miniatura animata per il menu e il tutorial. */
 fun DrawScope.drawFlipperPreview(time: Float) {
+    if (Look.neon) return drawFlipperPreviewNeon(time)
     if (Look.dueffe) return drawFlipperPreviewSmooth(time)
     val w = size.width; val h = size.height
     val s = w / 100f

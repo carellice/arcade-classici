@@ -74,6 +74,7 @@ private fun DrawScope.vignette(strength: Float) {
 @Composable
 fun ArcadeBackground(modifier: Modifier = Modifier) {
     if (Look.dueffe) { AuroraBackground(modifier); return }
+    if (Look.neon) { SynthwaveBackground(modifier); return }
     val time by rememberTime()
     val shapes = remember { carpet(11, 70) }
     Canvas(modifier.fillMaxSize()) {
@@ -87,6 +88,7 @@ fun ArcadeBackground(modifier: Modifier = Modifier) {
 @Composable
 fun GameBackground(accent: Color, modifier: Modifier = Modifier) {
     if (Look.dueffe) { AuroraBackground(modifier, accent = accent, calm = true); return }
+    if (Look.neon) { NeonGameBackground(accent, modifier); return }
     val time by rememberTime()
     val shapes = remember(accent) {
         carpet(accent.hashCode(), 40).map { CarpetShape(it.x, it.y, it.kind, if (it.kind % 2 == 0) accent else it.color, it.size, it.rot, it.spin) }

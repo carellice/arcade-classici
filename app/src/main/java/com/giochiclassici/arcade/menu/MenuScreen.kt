@@ -178,6 +178,7 @@ internal fun recordLine(g: GameId): String = when (g) {
 @Composable
 fun MenuScreen(initial: String?, onSelect: (GameId) -> Unit, onOpen: (GameId) -> Unit, onSettings: () -> Unit) {
     if (Look.dueffe) { DueffeMenu(onOpen, onSettings); return }
+    if (Look.neon) { NeonMenu(onOpen, onSettings); return }
     val prefs = Services.prefs
     // Ordine salvato; i giochi nuovi (o mai spostati) finiscono in fondo.
     val order = remember {

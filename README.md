@@ -24,6 +24,7 @@
 
 Ogni gioco ha un tutorial illustrato, musica propria ed effetti sonori sintetizzati in tempo reale.
 Nel menu basta tenere premuta una scheda e trascinarla per mettere i giochi nell'ordine preferito.
+In **Opzioni → Stile grafico** si sceglie l'aspetto: **Retro** (cabinato a pixel), **Neon** (synthwave con colori accesi e aloni) o **Dueffe** (superfici calde, avorio e oro).
 L'app si aggiorna da sola: in **Impostazioni → Aggiornamenti** controlla l'ultima release di questo repository.
 
 ## Tecnologie

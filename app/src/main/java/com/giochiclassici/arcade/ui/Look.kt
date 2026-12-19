@@ -79,6 +79,8 @@ import kotlin.math.sin
 /** Lo stile grafico scelto nelle Opzioni. Letto dentro composizione e disegno: cambiarlo ridisegna tutto. */
 object Look {
     val dueffe: Boolean get() = Services.ready && Services.prefs.style == "dueffe"
+    /** Lo stile Neon/synthwave di prima del cabinato: colori accesi, aloni e testi luminosi. */
+    val neon: Boolean get() = Services.ready && Services.prefs.style == "neon"
 
     /** Misuratore di testo condiviso, per scrivere dentro i Canvas nello stile Dueffe. Impostato da ArcadeApp. */
     var measurer: TextMeasurer? = null

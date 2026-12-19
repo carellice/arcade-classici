@@ -126,7 +126,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     ToggleRow("Vibrazione", prefs.haptics, Neon.Pink, { vibrate(it, prefs.haptics) }) { prefs.toggleHaptics() }
                 }
                 // L'effetto CRT esiste solo nello stile retro.
-                if (!Look.dueffe) Section(2, "Schermo", Neon.Cyan) {
+                if (!Look.dueffe && !Look.neon) Section(2, "Schermo", Neon.Cyan) {
                     ToggleRow("Effetto CRT", prefs.crt, Neon.Cyan, { crt(it, prefs.crt) }) { prefs.toggleCrt() }
                     StatusText("Le righe di scansione dei vecchi monitor sopra a tutto il gioco.", Neon.TextDim)
                 }
@@ -167,7 +167,8 @@ private fun Section(index: Int, title: String, color: Color, content: @Composabl
             Modifier.fillMaxWidth().padding(16.dp).animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.background(color).padding(horizontal = 10.dp, vertical = 6.dp)) {
+            if (Look.neon) NeonText(title.uppercase(), color, 13.sp, glow = 10f)
+            else Box(Modifier.background(color).padding(horizontal = 10.dp, vertical = 6.dp)) {
                 PixelText(title.uppercase(), Neon.Bezel, 11.sp, shadow = Color.White.copy(alpha = 0.35f))
             }
             content()
@@ -202,7 +203,7 @@ private fun ToggleRow(label: String, on: Boolean, color: Color, icon: DrawScope.
         Canvas(Modifier.size(22.dp)) { icon(if (on) color else Neon.TextDim) }
         Spacer(Modifier.width(14.dp))
         PixelText(label.uppercase(), if (on) Neon.Text else Neon.TextDim, 12.sp, Modifier.weight(1f))
-        PixelSwitch(on, color)
+        if (Look.neon) NeonSwitch(on, color) else PixelSwitch(on, color)
     }
 }
 
@@ -231,12 +232,12 @@ private fun PixelSwitch(on: Boolean, color: Color) {
 @Composable
 private fun StyleChoice() {
     val prefs = Services.prefs
-    val options = listOf("retro" to "Retro", "dueffe" to "Dueffe")
+    val options = listOf("retro" to "Retro", "neon" to "Neon", "dueffe" to "Dueffe")
     if (Look.dueffe) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((id, label) in options) DfChip(label, prefs.style == id, Modifier.weight(1f)) { prefs.chooseStyle(id) }
         }
-        Text("Retro: cabinato a pixel. Dueffe: superfici calde, avorio e oro.", style = DfType.bodyM, color = DF.Muted)
+        Text("Retro: cabinato a pixel. Neon: synthwave con colori accesi e aloni. Dueffe: superfici calde, avorio e oro.", style = DfType.bodyM, color = DF.Muted)
     } else {
         Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((id, label) in options) {
@@ -250,7 +251,7 @@ private fun StyleChoice() {
                 }
             }
         }
-        StatusText("Retro: cabinato a pixel. Dueffe: superfici calde, avorio e oro.", Neon.TextDim)
+        StatusText("Retro: cabinato a pixel. Neon: synthwave con colori accesi e aloni. Dueffe: superfici calde, avorio e oro.", Neon.TextDim)
     }
 }
 
@@ -319,7 +320,7 @@ private fun UpdatesSection() {
 
 @Composable
 private fun StatusText(text: String, color: Color = Neon.Text) =
-    Text(text, color = color, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace)
+    Text(text, color = color, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = if (Look.dueffe) BodyFont else if (Look.neon) FontFamily.Default else FontFamily.Monospace)
 
 @Composable
 private fun ReleaseNotes(version: String, notes: String) {
@@ -327,7 +328,7 @@ private fun ReleaseNotes(version: String, notes: String) {
         PixelText("NOVITÀ DELLA $version", Neon.Yellow, 12.sp)
         Text(
             notes.ifBlank { "Miglioramenti e correzioni." }.lines().take(12).joinToString("\n"),
-            color = Neon.Text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace,
+            color = Neon.Text, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = if (Look.dueffe) BodyFont else if (Look.neon) FontFamily.Default else FontFamily.Monospace,
         )
     }
 }
@@ -336,6 +337,7 @@ private fun ReleaseNotes(version: String, notes: String) {
 @Composable
 private fun ProgressBar3D(progress: Float, color: Color) {
     if (Look.dueffe) { DfProgress(progress, DF.Primary, Modifier.fillMaxWidth().height(12.dp)); return }
+    if (Look.neon) { NeonProgressBar(progress, color); return }
     Canvas(Modifier.fillMaxWidth().height(24.dp)) {
         val st = 2.dp.toPx()
         val track = pixelRectPath(0f, 0f, size.width, size.height, st)
@@ -355,7 +357,7 @@ private fun InfoSection() {
     val context = LocalContext.current
     Text(
         "D Arcade è open source (licenza MIT). Codice, segnalazioni e nuove versioni sono su GitHub.",
-        color = Neon.Text, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace,
+        color = Neon.Text, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = if (Look.dueffe) BodyFont else if (Look.neon) FontFamily.Default else FontFamily.Monospace,
     )
     NeonButton("Apri su GitHub", btn(Neon.Purple), Modifier.fillMaxWidth()) {
         try {
@@ -369,3 +371,48 @@ private fun formatSize(bytes: Long): String =
 
 /** Nello stile Dueffe le azioni sono oro, come vuole il design system. */
 private fun btn(c: Color) = if (Look.dueffe) DF.Primary else c
+
+/** Stile Neon: binario incavato con pomello in rilievo che scorre. */
+@Composable
+private fun NeonSwitch(on: Boolean, color: Color) {
+    val t by animateFloatAsState(if (on) 1f else 0f, spring(stiffness = 600f, dampingRatio = 0.7f), label = "switch")
+    Canvas(Modifier.size(58.dp, 32.dp)) {
+        val h = size.height
+        val r = CornerRadius(h / 2)
+        drawRoundRect(Color(0xFF08061A), cornerRadius = r)
+        drawRoundRect(lerp(Color(0xFF08061A), color, 0.55f * t), cornerRadius = r, alpha = 0.9f)
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), 0f, h * 0.5f),
+            cornerRadius = r,
+        )
+        drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = r, style = Stroke(1.dp.toPx()))
+        val kr = h * 0.42f
+        val cx = h / 2 + (size.width - h) * t
+        val c = Offset(cx, h / 2)
+        drawCircle(Color.Black.copy(alpha = 0.4f), kr, c + Offset(0f, 2.dp.toPx()))
+        drawCircle(lerp(Color(0xFF6D66A8), color, t).let { lerp(it, Color.Black, 0.35f) }, kr, c + Offset(0f, 1.dp.toPx()))
+        drawCircle(
+            Brush.verticalGradient(listOf(Color.White, lerp(Color(0xFFB9B4E6), color, t)), c.y - kr, c.y + kr),
+            kr * 0.92f, c,
+        )
+    }
+}
+
+/** Stile Neon: barra lucida arrotondata. */
+@Composable
+private fun NeonProgressBar(progress: Float, color: Color) {
+    Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+        val r = CornerRadius(size.height / 2)
+        drawRoundRect(Color(0xFF08061A), cornerRadius = r)
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), 0f, size.height * 0.5f),
+            cornerRadius = r,
+        )
+        val w = (size.width * progress).coerceAtLeast(size.height)
+        drawRoundRect(lerp(color, Color.Black, 0.5f), Offset(0f, 2.dp.toPx()), Size(w, size.height - 2.dp.toPx()), r)
+        drawRoundRect(
+            Brush.verticalGradient(listOf(lerp(color, Color.White, 0.5f), color), 0f, size.height),
+            Offset.Zero, Size(w, size.height - 3.dp.toPx()), r,
+        )
+    }
+}

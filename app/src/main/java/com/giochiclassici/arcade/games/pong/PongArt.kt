@@ -14,6 +14,7 @@ import kotlin.math.sin
 
 /** Racchetta a pixel: blocco pieno con ombra netta e filo di luce. */
 fun DrawScope.drawPongPaddle(x: Float, y: Float, width: Float, height: Float, color: Color) {
+    if (Look.neon) return drawPongPaddleNeon(x, y, width, height, color)
     if (Look.dueffe) return drawPongPaddleSmooth(x, y, width, height, color)
     val top = Offset(x - width / 2, y - height / 2)
     val u = width / 4f
@@ -25,6 +26,7 @@ fun DrawScope.drawPongPaddle(x: Float, y: Float, width: Float, height: Float, co
 
 /** Pallina quadrata come nell'originale, con scia di quadratini. */
 fun DrawScope.drawPongBall(center: Offset, radius: Float, trail: List<PongPoint> = emptyList()) {
+    if (Look.neon) return drawPongBallNeon(center, radius, trail)
     if (Look.dueffe) return drawPongBallSmooth(center, radius, trail)
     trail.forEachIndexed { i, p ->
         val t = (i + 1f) / (trail.size + 1f)
@@ -38,6 +40,7 @@ fun DrawScope.drawPongBall(center: Offset, radius: Float, trail: List<PongPoint>
 
 /** Stessa miniatura animata nel menu e nella scelta della modalità. */
 fun DrawScope.drawPongPreview(time: Float) {
+    if (Look.neon) return drawPongPreviewNeon(time)
     if (Look.dueffe) return drawPongPreviewSmooth(time)
     val w = size.width
     val h = size.height
@@ -50,6 +53,7 @@ fun DrawScope.drawPongPreview(time: Float) {
 }
 
 fun DrawScope.drawPongArena(game: PongGame) {
+    if (Look.neon) return drawPongArenaNeon(game)
     if (Look.dueffe) return drawPongArenaSmooth(game)
     val w = PongGame.WIDTH
     val h = PongGame.HEIGHT

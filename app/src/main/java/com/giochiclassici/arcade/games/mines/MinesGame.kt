@@ -265,6 +265,7 @@ private val TileDark = Color(0xFF17131F)
 
 /** Casella coperta: un tasto a pixel con smusso chiaro in alto a sinistra e scuro in basso a destra. */
 fun DrawScope.drawHiddenTile(topLeft: Offset, cell: Float, highlight: Float = 0f) {
+    if (Look.neon) return drawHiddenTileNeon(topLeft, cell, highlight)
     if (Look.dueffe) return drawHiddenTileSmooth(topLeft, cell, highlight)
     val b = max(1f, (cell * 0.1f).roundToInt().toFloat())
     drawRect(TileDark, topLeft, Size(cell, cell))
@@ -276,6 +277,7 @@ fun DrawScope.drawHiddenTile(topLeft: Offset, cell: Float, highlight: Float = 0f
 
 /** Casella scoperta: piatta e scura; si "accende" un attimo quando appare. */
 fun DrawScope.drawRevealedTile(topLeft: Offset, cell: Float, anim: Float, danger: Boolean = false) {
+    if (Look.neon) return drawRevealedTileNeon(topLeft, cell, anim, danger)
     if (Look.dueffe) return drawRevealedTileSmooth(topLeft, cell, anim, danger)
     val b = max(1f, (cell * 0.05f).roundToInt().toFloat())
     drawRect(Color(0xFF0B0A12), topLeft, Size(cell, cell))
@@ -306,6 +308,7 @@ private val FLAG_B = listOf(
 
 /** Bandierina a pixel che sventola a due fotogrammi. */
 fun DrawScope.drawFlag(center: Offset, cell: Float, time: Float) {
+    if (Look.neon) return drawFlagNeon(center, cell, time)
     if (Look.dueffe) return drawFlagSmooth(center, cell, time)
     val px = cell * 0.09f
     val art = if ((time * 3f).toInt() % 2 == 0) FLAG_A else FLAG_B
@@ -326,6 +329,7 @@ private val MINE = listOf(
 
 /** Mina a pixel con la spia rossa che lampeggia. */
 fun DrawScope.drawMine(center: Offset, cell: Float, time: Float) {
+    if (Look.neon) return drawMineNeon(center, cell, time)
     if (Look.dueffe) return drawMineSmooth(center, cell, time)
     val px = cell * 0.08f
     val on = sin(time * 10f) > 0f
@@ -334,6 +338,7 @@ fun DrawScope.drawMine(center: Offset, cell: Float, time: Float) {
 
 /** Croce a pixel sulle bandierine sbagliate. */
 fun DrawScope.drawCross(center: Offset, cell: Float) {
+    if (Look.neon) return drawCrossNeon(center, cell)
     if (Look.dueffe) return drawCrossSmooth(center, cell)
     val px = cell * 0.08f
     val o = center - Offset(px * 3.5f, px * 3.5f)

@@ -143,7 +143,7 @@ class Surface3D(
         const val PANEL = 3
 
         /** Tasto colorato pieno (azione principale), come un pulsante da cabinato. */
-        fun solid(c: Color) = Surface3D(
+        fun solid(c: Color): Surface3D = if (Look.neon) NeonSurfaces.solid(c) else Surface3D(
             faceTop = lerp(c, Color.White, 0.5f),
             faceBottom = c,
             side = lerp(c, Color.Black, 0.6f),
@@ -154,7 +154,7 @@ class Surface3D(
         )
 
         /** Tasto in plastica scura con bordo colorato (azione secondaria). */
-        fun dark(accent: Color) = Surface3D(
+        fun dark(accent: Color): Surface3D = if (Look.neon) NeonSurfaces.dark(accent) else Surface3D(
             faceTop = lerp(Neon.PanelHi, accent, 0.22f),
             faceBottom = Neon.Plastic,
             side = Color(0xFF0B0A10),
@@ -164,7 +164,7 @@ class Surface3D(
         )
 
         /** Pannello / schermo grande. */
-        fun panel(accent: Color) = Surface3D(
+        fun panel(accent: Color): Surface3D = if (Look.neon) NeonSurfaces.panel(accent) else Surface3D(
             faceTop = lerp(Color(0xFF15131C), accent, 0.18f),
             faceBottom = Color(0xFF110F17),
             side = lerp(Neon.Bezel, accent, 0.4f),
@@ -185,8 +185,9 @@ fun DrawScope.drawRaised(
     depth: Float,
     press: Float,
     corner: Float,
-    @Suppress("UNUSED_PARAMETER") glowSize: Float = 0f,
+    glowSize: Float = 0f,
 ) {
+    if (Look.neon) return drawRaisedNeon(s, depth, press, corner, glowSize)
     val w = size.width
     val fh = size.height - depth
     if (w <= 0f || fh <= 0f) return
@@ -242,7 +243,7 @@ fun Raised(
     }
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(stiffness = 1600f), label = "press3d")
+    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(stiffness = if (Look.neon) 1200f else 1600f), label = "press3d")
     val clickMod = if (onClick != null && onLongClick != null) {
         Modifier.combinedClickable(src, null, onLongClick = { Haptics.bump(); onLongClick() }) {
             if (sound) Audio.play(Sfx.Click)
@@ -272,7 +273,7 @@ fun Raised(
 }
 
 /** Superficie incavata (display dell'HUD, binari): vetro nero con ombra interna. */
-fun Modifier.recessed(corner: Dp = 18.dp): Modifier = if (Look.dueffe) {
+fun Modifier.recessed(corner: Dp = 18.dp): Modifier = if (Look.neon) recessedNeon(corner) else if (Look.dueffe) {
     val shape = RoundedCornerShape(corner.coerceAtMost(22.dp))
     clip(shape).background(DF.BgElevated).border(1.dp, DF.Line, shape)
 } else drawBehind {
@@ -292,13 +293,17 @@ fun NeonText(
     color: Color,
     fontSize: TextUnit,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") weight: FontWeight = FontWeight.Black,
-    @Suppress("UNUSED_PARAMETER") letterSpacing: TextUnit = 2.sp,
+    weight: FontWeight = FontWeight.Black,
+    letterSpacing: TextUnit = 2.sp,
     glow: Float = 22f,
     textAlign: TextAlign? = null,
-    @Suppress("UNUSED_PARAMETER") fontFamily: FontFamily? = null,
+    fontFamily: FontFamily? = null,
     autoSize: TextAutoSize? = null,
 ) {
+    if (Look.neon) {
+        NeonGlowText(text, color, fontSize, modifier, glow = glow, textAlign = textAlign, autoFit = autoSize != null, weight = weight, letterSpacing = letterSpacing, fontFamily = fontFamily)
+        return
+    }
     PixelText(
         text, color, fontSize, modifier,
         textAlign = textAlign ?: TextAlign.Start,
@@ -314,9 +319,10 @@ fun EmbossText(
     color: Color,
     fontSize: TextUnit,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") letterSpacing: TextUnit = 2.sp,
+    letterSpacing: TextUnit = 2.sp,
     shadow: Color = Color.Black.copy(alpha = 0.45f),
 ) {
+    if (Look.neon) return NeonGlowText(text, color, fontSize, modifier, glow = 0f, shadow = shadow, letterSpacing = letterSpacing)
     PixelText(text, color, fontSize, modifier, shadow = shadow)
 }
 
@@ -331,6 +337,16 @@ fun NeonButton(
 ) {
     if (Look.dueffe) {
         GoldButton(text, modifier, filled = filled, accent = if (color == Neon.TextDim) DF.Primary else color, onClick = onClick)
+        return
+    }
+    if (Look.neon) {
+        Raised(if (filled) Surface3D.solid(color) else Surface3D.dark(color), modifier, corner = 16.dp, depth = 6.dp, glow = if (filled) 10.dp else 0.dp, onClick = onClick) {
+            NeonGlowText(
+                text.uppercase(), if (filled) Neon.Bg0 else color, 16.sp, Modifier.padding(horizontal = 22.dp, vertical = 15.dp),
+                glow = 0f, shadow = if (filled) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.6f),
+                textAlign = TextAlign.Center, autoFit = true,
+            )
+        }
         return
     }
     Raised(
@@ -367,16 +383,17 @@ fun IconBtn(
         return
     }
     val depth = 4.dp
+    val neon = Look.neon
     Raised(
-        Surface3D.dark(color),
+        if (neon) NeonSurfaces.round(color) else Surface3D.dark(color),
         modifier.size(size, size + depth).then(
             if (description != null) Modifier.semantics { contentDescription = description; role = Role.Button } else Modifier
         ),
-        corner = 20.dp,
+        corner = if (neon) size else 20.dp,
         depth = depth,
         onClick = onClick,
     ) {
-        Canvas(Modifier.size(size * 0.46f)) { icon(color) }
+        Canvas(Modifier.size(size * if (neon) 0.44f else 0.46f)) { icon(color) }
     }
 }
 
@@ -384,6 +401,11 @@ fun IconBtn(
 fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         // Se lo spazio non basta, etichetta e valore si rimpiccioliscono invece di andare a capo o tagliarsi.
+        if (Look.neon) {
+            NeonGlowText(label.uppercase(), Neon.TextDim, 10.sp, glow = 0f, shadow = null, autoFit = true, weight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            NeonGlowText(value, color, 21.sp, glow = 14f, autoFit = true, letterSpacing = 0.sp, fontFamily = FontFamily.Monospace)
+            return@Column
+        }
         PixelText(label.uppercase(), Neon.TextDim, 9.sp, autoFit = true, shadow = null)
         Spacer(Modifier.height(3.dp))
         PixelText(value, color, 20.sp, autoFit = true)
@@ -404,6 +426,7 @@ private val HEART = listOf(
 /** Le vite: un cuore a pixel con dentro il numero. */
 @Composable
 fun LivesBox(lives: Int, modifier: Modifier = Modifier) {
+    if (Look.neon) return NeonLivesBox(lives, modifier)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         PixelText("VITE", Neon.TextDim, 9.sp, shadow = null)
         Spacer(Modifier.height(3.dp))
@@ -472,6 +495,7 @@ fun GameTopBar(
 fun OverlayPanel(visible: Boolean, accent: Color, content: @Composable ColumnScope.() -> Unit) {
     AnimatedVisibility(visible, enter = fadeIn(tween(160)), exit = fadeOut(tween(200))) {
         val dueffe = Look.dueffe
+        val neon = Look.neon
         val p by transition.animateFloat(
             transitionSpec = {
                 if (dueffe) tween(if (targetState == EnterExitState.Visible) 520 else 220, easing = Motion.Reveal)
@@ -482,7 +506,7 @@ fun OverlayPanel(visible: Boolean, accent: Color, content: @Composable ColumnSco
         Box(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Color(0xE0050407)) }
+                .drawBehind { drawRect(if (neon) Color(0xD905040F) else Color(0xE0050407)) }
                 .pointerInput(Unit) { detectTapGestures { } },
             contentAlignment = Alignment.Center,
         ) {
@@ -490,7 +514,12 @@ fun OverlayPanel(visible: Boolean, accent: Color, content: @Composable ColumnSco
                 Surface3D.panel(accent),
                 Modifier
                     .graphicsLayer {
-                        if (dueffe) {
+                        if (neon) {
+                            // Neon: il pannello cresce dall'85% e appare, come prima
+                            alpha = (p * 1.5f).coerceAtMost(1f)
+                            val k = 0.85f + 0.15f * easeOutCubic(p)
+                            scaleX = k; scaleY = k
+                        } else if (dueffe) {
                             // Dueffe: il pannello sale del 7% e appare
                             alpha = p
                             translationY = (1f - p) * size.height * 0.07f

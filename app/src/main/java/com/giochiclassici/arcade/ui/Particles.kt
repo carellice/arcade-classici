@@ -62,6 +62,12 @@ class ParticleSystem(private val max: Int = 700) {
 
     fun draw(scope: DrawScope, scale: Float = 1f, origin: Offset = Offset.Zero) {
         for (p in list) {
+            if (Look.neon) {
+                // Neon: scintille tonde che si sommano alla luce
+                val a = (p.life / p.maxLife).coerceIn(0f, 1f)
+                scope.drawCircle(p.color, p.size * scale * (0.35f + 0.65f * a), Offset(origin.x + p.x * scale, origin.y + p.y * scale), alpha = a, blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+                continue
+            }
             if (Look.dueffe) {
                 // Dueffe: scintille tonde che si spengono dolcemente
                 val a = (p.life / p.maxLife).coerceIn(0f, 1f)

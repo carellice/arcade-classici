@@ -459,6 +459,7 @@ class BreakoutGame(val worldH: Float) {
 
 /** Mattone a pixel: faccia piatta, smusso chiaro in alto a sinistra e scuro in basso a destra. */
 fun DrawScope.drawBrick(br: Brick, yOffset: Float = 0f, alpha: Float = 1f) {
+    if (Look.neon) return drawBrickNeon(br, yOffset, alpha)
     if (Look.dueffe) return drawBrickSmooth(br, yOffset, alpha)
     val u = br.h / 8f
     val tl = Offset(br.x + u * 0.5f, br.y + yOffset + u * 0.5f)
@@ -496,6 +497,7 @@ fun DrawScope.drawBrick(br: Brick, yOffset: Float = 0f, alpha: Float = 1f) {
 
 /** Racchetta a pixel: corpo colorato con le due estremità rosse, come i vecchi cabinati. */
 fun DrawScope.drawPaddle(cx: Float, cy: Float, w: Float, h: Float, bounce: Float = 0f, color: Color = Neon.Cyan) {
+    if (Look.neon) return drawPaddleNeon(cx, cy, w, h, bounce, color)
     if (Look.dueffe) return drawPaddleSmooth(cx, cy, w, h, bounce, color)
     val u = h / 6f
     val hh = h * (1f - bounce * 0.15f)
@@ -516,6 +518,7 @@ fun DrawScope.drawPaddle(cx: Float, cy: Float, w: Float, h: Float, bounce: Float
 
 /** Pallina a pixel (un quadrato con gli angoli tagliati) e scia di quadratini. */
 fun DrawScope.drawBall(b: Offset, r: Float, trail: List<Offset>, fire: Boolean) {
+    if (Look.neon) return drawBallNeon(b, r, trail, fire)
     if (Look.dueffe) return drawBallSmooth(b, r, trail, fire)
     val c = if (fire) Neon.Orange else Color.White
     val tc = if (fire) Neon.Yellow else Neon.Cyan
@@ -533,6 +536,7 @@ fun DrawScope.drawBall(b: Offset, r: Float, trail: List<Offset>, fire: Boolean) 
 
 /** Capsula del potenziamento: pillola a pixel che lampeggia. */
 fun DrawScope.drawCapsule(center: Offset, type: PowerType, time: Float) {
+    if (Look.neon) return drawCapsuleNeon(center, type, time)
     if (Look.dueffe) return drawCapsuleSmooth(center, type, time)
     val w = 64f; val h = 30f
     val tl = center - Offset(w / 2, h / 2)

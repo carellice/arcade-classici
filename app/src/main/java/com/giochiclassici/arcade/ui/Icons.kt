@@ -27,6 +27,7 @@ object NeonIcons {
     }
 
     fun DrawScope.back(c: Color) {
+        if (Look.neon) { with(GlowIcons) { back(c) }; return }
         if (Look.dueffe) { with(SmoothIcons) { back(c) }; return }
         icon(
             c,
@@ -36,7 +37,7 @@ object NeonIcons {
     }
 
     fun DrawScope.next(c: Color) {
-        if (Look.dueffe) { with(SmoothIcons) { next(c) }; return }
+        if (Look.dueffe || Look.neon) { with(SmoothIcons) { next(c) }; return }
         icon(
             c,
             "...........", "...##......", "....##.....", ".....##....", "......##...", ".......##..",
@@ -45,7 +46,7 @@ object NeonIcons {
     }
 
     fun DrawScope.prev(c: Color) {
-        if (Look.dueffe) { with(SmoothIcons) { prev(c) }; return }
+        if (Look.dueffe || Look.neon) { with(SmoothIcons) { prev(c) }; return }
         icon(
             c,
             "...........", "......##...", ".....##....", "....##.....", "...##......", "..##.......",
@@ -54,7 +55,7 @@ object NeonIcons {
     }
 
     fun DrawScope.play(c: Color) {
-        if (Look.dueffe) { with(SmoothIcons) { play(c) }; return }
+        if (Look.dueffe || Look.neon) { with(SmoothIcons) { play(c) }; return }
         icon(
             c,
             "..#........", "..##.......", "..###......", "..####.....", "..#####....", "..######...",
@@ -63,6 +64,7 @@ object NeonIcons {
     }
 
     fun DrawScope.pause(c: Color) {
+        if (Look.neon) { with(GlowIcons) { pause(c) }; return }
         if (Look.dueffe) { with(SmoothIcons) { pause(c) }; return }
         icon(
             c,
@@ -72,6 +74,7 @@ object NeonIcons {
     }
 
     fun DrawScope.help(c: Color) {
+        if (Look.neon) { with(GlowIcons) { help(c) }; return }
         if (Look.dueffe) { with(SmoothIcons) { help(c) }; return }
         icon(
             c,
@@ -81,6 +84,7 @@ object NeonIcons {
     }
 
     fun DrawScope.restart(c: Color) {
+        if (Look.neon) { with(GlowIcons) { restart(c) }; return }
         if (Look.dueffe) { with(SmoothIcons) { restart(c) }; return }
         icon(
             c,
@@ -90,7 +94,7 @@ object NeonIcons {
     }
 
     fun DrawScope.trophy(c: Color) {
-        if (Look.dueffe) { with(SmoothIcons) { trophy(c) }; return }
+        if (Look.dueffe || Look.neon) { with(SmoothIcons) { trophy(c) }; return }
         icon(
             c,
             ".#########.", "##.#####.##", "#..#####..#", "##.#####.##", ".#.#####.#.", "...#####...",
@@ -99,6 +103,7 @@ object NeonIcons {
     }
 
     fun DrawScope.music(c: Color, on: Boolean) {
+        if (Look.neon) { with(GlowIcons) { music(c, on) }; return }
         if (Look.dueffe) { with(SmoothIcons) { music(c, on) }; return }
         icon(
             c,
@@ -109,6 +114,7 @@ object NeonIcons {
     }
 
     fun DrawScope.sound(c: Color, on: Boolean) {
+        if (Look.neon) { with(GlowIcons) { sound(c, on) }; return }
         if (Look.dueffe) { with(SmoothIcons) { sound(c, on) }; return }
         if (on) icon(
             c,
@@ -122,6 +128,7 @@ object NeonIcons {
     }
 
     fun DrawScope.vibrate(c: Color, on: Boolean) {
+        if (Look.neon) { with(GlowIcons) { vibrate(c, on) }; return }
         if (Look.dueffe) { with(SmoothIcons) { vibrate(c, on) }; return }
         icon(
             c,
@@ -132,6 +139,7 @@ object NeonIcons {
     }
 
     fun DrawScope.flag(c: Color) {
+        if (Look.neon) { with(GlowIcons) { flag(c) }; return }
         if (Look.dueffe) { with(SmoothIcons) { flag(c) }; return }
         icon(
             c,
@@ -141,6 +149,7 @@ object NeonIcons {
     }
 
     fun DrawScope.dig(c: Color) {
+        if (Look.neon) { with(GlowIcons) { dig(c) }; return }
         if (Look.dueffe) { with(SmoothIcons) { dig(c) }; return }
         icon(
             c,
@@ -150,6 +159,7 @@ object NeonIcons {
     }
 
     fun DrawScope.gear(c: Color) {
+        if (Look.neon) { with(GlowIcons) { gear(c) }; return }
         if (Look.dueffe) { with(SmoothIcons) { gear(c) }; return }
         icon(
             c,
@@ -159,7 +169,7 @@ object NeonIcons {
     }
 
     fun DrawScope.crt(c: Color, on: Boolean) {
-        if (Look.dueffe) { with(SmoothIcons) { crt(c, on) }; return }
+        if (Look.dueffe || Look.neon) { with(SmoothIcons) { crt(c, on) }; return }
         icon(
             c,
             "..#.....#..", "...#...#...", "....#.#....", "###########", "#.........#", "#.#######.#",

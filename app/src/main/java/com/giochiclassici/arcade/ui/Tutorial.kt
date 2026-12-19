@@ -79,7 +79,7 @@ fun TutorialOverlay(
                 Text(
                     p.text,
                     color = Neon.Text, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center,
-                    fontFamily = if (Look.dueffe) BodyFont else FontFamily.Monospace,
+                    fontFamily = if (Look.dueffe) BodyFont else if (Look.neon) FontFamily.Default else FontFamily.Monospace,
                     modifier = Modifier.height(90.dp),
                 )
             }
@@ -89,7 +89,7 @@ fun TutorialOverlay(
                 val w by animateDpAsState(if (i == page) 24.dp else 8.dp, label = "dot")
                 Box(
                     Modifier.height(8.dp).width(w)
-                        .then(if (Look.dueffe) Modifier.clip(CircleShape) else Modifier)
+                        .then(if (Look.dueffe || Look.neon) Modifier.clip(CircleShape) else Modifier)
                         .background(if (i == page) accent else Neon.TextDim.copy(alpha = 0.4f)),
                 )
             }

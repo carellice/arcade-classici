@@ -178,6 +178,7 @@ fun pixelTextWidth(text: String, u: Float): Float = lineUnits(prepare(text)) * u
 /** Disegna testo pixel centrato su [center] dentro un Canvas. */
 fun DrawScope.drawPixelText(text: String, center: Offset, u: Float, color: Color, shadow: Color? = Color.Black.copy(alpha = 0.6f), alpha: Float = 1f) {
     val m = Look.measurer
+    if (Look.neon && m != null) return drawNeonText(text, center, u, color, shadow, alpha)
     if (Look.dueffe && m != null) {
         // Stile Dueffe: lo stesso testo in Bricolage, centrato nello stesso punto.
         val l = m.measure(dfCase(text), dfStyle((u * 10f).toSp()).copy(color = color))
@@ -207,6 +208,11 @@ fun PixelText(
     autoFit: Boolean = false,
     alpha: Float = 1f,
 ) {
+    if (Look.neon) {
+        // Stile Neon: lettere piene con l'alone del loro colore (i titoli) o un'ombra scura sotto.
+        NeonGlowText(text, color, fontSize, modifier, glow = if (bloom) 22f else if (shadow != null && fontSize.value >= 13f) 10f else 0f, shadow = shadow, textAlign = textAlign, autoFit = autoFit, alpha = alpha)
+        return
+    }
     if (Look.dueffe) {
         // Stile Dueffe: testo vero in Bricolage / Inter, in frase normale invece che tutto maiuscolo.
         val style = dfStyle(fontSize)

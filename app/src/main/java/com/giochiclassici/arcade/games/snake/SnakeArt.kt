@@ -98,6 +98,7 @@ fun DrawScope.drawSnake(
 ) {
     // Area a misura zero (anteprima schiacciata su schermi piccoli): cell 0 darebbe NaN e il crash.
     if (points.isEmpty() || !(cell > 0f)) return
+    if (Look.neon) return drawSnakeNeon(points, cell, time, dead, bulges, board)
     if (Look.dueffe) return drawSnakeSmooth(points, cell, time, dead, bulges, board)
     val s = sample(points, cell, bulges)
     var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
@@ -264,6 +265,7 @@ private val APPLE_COLORS = mapOf(
 
 /** Mela a pixel che saltella. [scale] serve per le animazioni di comparsa/ingestione. */
 fun DrawScope.drawApple(center: Offset, cell: Float, time: Float, scale: Float = 1f) {
+    if (Look.neon) return drawAppleNeon(center, cell, time, scale)
     if (Look.dueffe) return drawAppleSmooth(center, cell, time, scale)
     if (scale <= 0.01f) return
     val q = cell / 8f
@@ -289,6 +291,7 @@ private val STAR = listOf(
 
 /** Stella bonus a pixel con il tempo rimasto in quadratini attorno. */
 fun DrawScope.drawStar(center: Offset, cell: Float, time: Float, timeLeft: Float = 1f) {
+    if (Look.neon) return drawStarNeon(center, cell, time, timeLeft)
     if (Look.dueffe) return drawStarSmooth(center, cell, time, timeLeft)
     val pulse = if ((time * 6f).toInt() % 2 == 0) 1f else 1.08f
     val px = cell * 0.11f * pulse
@@ -321,6 +324,7 @@ fun DrawScope.drawStar(center: Offset, cell: Float, time: Float, timeLeft: Float
  * tratteggiati che scorrono, per ricordare che si possono attraversare.
  */
 fun DrawScope.drawSnakeBoard(w: Float, h: Float, cell: Float, time: Float, pulse: Float) {
+    if (Look.neon) return drawSnakeBoardNeon(w, h, cell, time, pulse)
     if (Look.dueffe) return drawSnakeBoardSmooth(w, h, cell, time, pulse)
     val q = cell / 8f
     val frame = q * 3f

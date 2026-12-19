@@ -231,6 +231,7 @@ private val FACE_BASE = listOf(
 
 /** Faccina a pixel sul tasto del campo minato. */
 fun DrawScope.drawFace(face: Face) {
+    if (Look.neon) return drawFaceNeon(face)
     if (Look.dueffe) return drawFaceSmooth(face)
     val px = size.minDimension / 11f
     val o = Offset((size.width - px * 11f) / 2f, (size.height - px * 11f) / 2f)
